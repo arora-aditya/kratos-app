@@ -1,9 +1,6 @@
 .DS_Store
 .cursorignore
 
-#storybook
-stories
-
 # Build
 dist
 backend/build

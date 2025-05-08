@@ -1,9 +1,6 @@
 'use client'
 
 import styles from './page.module.css'
-import EditSVG from '@/assets/edit.svg'
-import Menhera from '@/assets/menhera.png'
-import Image from 'next/image'
 import { useEffect, useState } from 'react'
 
 export default function Home() {
