@@ -5,6 +5,9 @@
 export interface IBloopAPI {
 	foo: string
 	ping: () => Promise<string>
+	watchDirectory: (dirPath: string) => Promise<string>
+	onDirectoryUpdate: (callback: (data: { event: string; filePath: string }) => void) => void
+	selectDirectory: () => Promise<string | null>
 }
 
 declare global {

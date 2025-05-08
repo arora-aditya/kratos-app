@@ -6,4 +6,9 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('BloopAPI', {
 	foo: 'bar',
 	ping: () => ipcRenderer.invoke('sample:ping'),
+	watchDirectory: (dirPath: string) => ipcRenderer.invoke('directory:watch', dirPath),
+	onDirectoryUpdate: (callback: (data: { event: string; filePath: string }) => void) => {
+		ipcRenderer.on('directory:update', (_event: unknown, data: { event: string; filePath: string }) => callback(data))
+	},
+	selectDirectory: () => ipcRenderer.invoke('dialog:selectDirectory'),
 })

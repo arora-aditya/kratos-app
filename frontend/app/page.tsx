@@ -1,32 +1,61 @@
+'use client'
+
 import styles from './page.module.css'
 import EditSVG from '@/assets/edit.svg'
 import Menhera from '@/assets/menhera.png'
 import Image from 'next/image'
+import { useEffect, useState } from 'react'
 
 export default function Home() {
+	const [dirPath, setDirPath] = useState('')
+	const [watching, setWatching] = useState(false)
+	const [events, setEvents] = useState<{ event: string; filePath: string }[]>([])
+	const [status, setStatus] = useState('')
+
+	useEffect(() => {
+		if (!window.BloopAPI) return
+		window.BloopAPI.onDirectoryUpdate((data) => {
+			setEvents((prev) => [data, ...prev])
+		})
+	}, [])
+
+	const handleSelectDirectory = async () => {
+		setStatus('')
+		const selected = await window.BloopAPI.selectDirectory()
+		if (selected) {
+			setDirPath(selected)
+			try {
+				const msg = await window.BloopAPI.watchDirectory(selected)
+				setWatching(true)
+				setStatus(msg)
+			} catch (e) {
+				setStatus('Failed to watch directory')
+			}
+		}
+	}
+
 	return (
 		<div className={styles.wrapper}>
 			<main className={styles.main}>
-				<div className={styles.header}>
-					<h1 className={styles.headerText}>NextJS + Electron Boilerplate</h1>
-					<h4 className={styles.headerSubText}>
-						That one boilerplate you couldn{"'"}t find, until now.
-					</h4>
+				<div style={{ margin: '24px 0', width: '100%' }}>
+					<button onClick={handleSelectDirectory} style={{ padding: '8px 16px', borderRadius: 4, background: '#8be9fd', color: '#222', border: 'none', marginRight: 8 }}>
+						Select Folder
+					</button>
+					{dirPath && <span style={{ color: '#fff', marginRight: 16 }}>Watching: {dirPath}</span>}
+					{status && <span style={{ color: '#50fa7b' }}>{status}</span>}
 				</div>
-				<Image
-					src={Menhera.src}
-					className={styles.menhera}
-					alt="menhera"
-					width={200}
-					height={200}
-				/>
-				<div className={styles.note}>
-					<EditSVG />
-					Get started by editting frontend/app/page.tsx
-				</div>
-				<footer className={styles.footer}>
-					{'<'}/{'>'} with ♥
-				</footer>
+				{watching && (
+					<div style={{ width: '100%', maxHeight: 300, overflowY: 'auto', background: '#222', borderRadius: 8, padding: 12 }}>
+						<h4 style={{ color: '#8be9fd' }}>Directory Events</h4>
+						<ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+							{events.map((ev, idx) => (
+								<li key={idx} style={{ color: '#fff', fontSize: 13, marginBottom: 4 }}>
+									<strong>{ev.event}</strong>: {ev.filePath}
+								</li>
+							))}
+						</ul>
+					</div>
+				)}
 			</main>
 		</div>
 	)
