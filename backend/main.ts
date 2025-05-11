@@ -1,23 +1,19 @@
-import path from 'node:path'
-import { app, BrowserWindow, ipcMain, dialog } from 'electron'
-import log from 'electron-log'
-import electronUpdater from 'electron-updater'
-import electronIsDev from 'electron-is-dev'
-import ElectronStore from 'electron-store'
-import { fileURLToPath } from 'url'
-import { dirname } from 'path'
 import chokidar, { FSWatcher } from 'chokidar'
-import { EventEmitter } from 'events'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import electronIsDev from 'electron-is-dev'
+import log from 'electron-log'
+import ElectronStore from 'electron-store'
+import electronUpdater from 'electron-updater'
+import path from 'node:path'
+import { dirname } from 'path'
+import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 const { autoUpdater } = electronUpdater
 let appWindow: BrowserWindow | null = null
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const store = new ElectronStore()
 
 // Directory watcher event emitter
-const directoryWatcherEmitter = new EventEmitter()
 let watcher: FSWatcher | null = null
 
 // Helper to send updates to renderer
@@ -102,6 +98,24 @@ app.on('window-all-closed', () => {
 
 /*
  * ======================================================================================
+ *                                Store
+ * ======================================================================================
+ */
+
+const store = new ElectronStore()
+
+function storeGet(key: string) {
+	// @ts-ignore
+	return store.get(key)
+}
+
+function storeSet(key: string, value: any) {
+	// @ts-ignore
+	store.set(key, value)
+}
+
+/*
+ * ======================================================================================
  *                                IPC Main Events
  * ======================================================================================
  */
@@ -110,25 +124,43 @@ ipcMain.handle('sample:ping', () => {
 	return 'pong'
 })
 
-// IPC handler to start watching a directory recursively
-ipcMain.handle('directory:watch', async (_event, dirPath: string) => {
+ipcMain.handle('get-default-watched-dir', () => {
+	const result = storeGet('watchedDir') as string
+	if (result) {
+		const unused = watchDirectory(result)
+		return result
+	}
+	return null
+})
+
+const watchDirectory = async (dirPath: string) => {
 	if (watcher) {
 		await watcher.close()
 	}
-	watcher = chokidar.watch(dirPath, { persistent: true, ignoreInitial: false, depth: Infinity })
+	watcher = chokidar.watch(dirPath, {
+		persistent: true,
+		ignoreInitial: false,
+		depth: Infinity,
+	})
 	watcher.on('all', (event: string, filePath: string) => {
 		sendDirectoryUpdate(event, filePath)
 	})
 	return `Watching ${dirPath}`
+}
+
+// IPC handler to start watching a directory recursively
+ipcMain.handle('directory:watch', async (_event, dirPath: string) => {
+	return watchDirectory(dirPath)
 })
 
 // IPC handler to open a folder selection dialog
 ipcMain.handle('dialog:selectDirectory', async () => {
 	const result = await dialog.showOpenDialog({
-		properties: ['openDirectory']
+		properties: ['openDirectory'],
 	})
 	if (result.canceled || result.filePaths.length === 0) {
 		return null
 	}
+	storeSet('watchedDir', result.filePaths[0] as string)
 	return result.filePaths[0]
 })

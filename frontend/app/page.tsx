@@ -10,9 +10,15 @@ export default function Home() {
 	const [status, setStatus] = useState('')
 
 	useEffect(() => {
-		if (!window.BloopAPI) return
+		if (!window.BloopAPI) return	
 		window.BloopAPI.onDirectoryUpdate((data) => {
 			setEvents((prev) => [data, ...prev])
+		})
+		window.BloopAPI.getDefaultWatchedDir().then((dirPath) => {
+			if (dirPath) {
+				setDirPath(dirPath)
+				setWatching(true)
+			}
 		})
 	}, [])
 

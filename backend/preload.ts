@@ -4,6 +4,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('BloopAPI', {
+	getDefaultWatchedDir: () => ipcRenderer.invoke('get-default-watched-dir'),
 	foo: 'bar',
 	ping: () => ipcRenderer.invoke('sample:ping'),
 	watchDirectory: (dirPath: string) => ipcRenderer.invoke('directory:watch', dirPath),
