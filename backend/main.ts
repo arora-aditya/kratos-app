@@ -16,13 +16,6 @@ let appWindow: BrowserWindow | null = null
 // Directory watcher event emitter
 let watcher: FSWatcher | null = null
 
-// Helper to send updates to renderer
-function sendDirectoryUpdate(event: string, filePath: string) {
-	if (appWindow) {
-		appWindow.webContents.send('directory:update', { event, filePath })
-	}
-}
-
 class AppUpdater {
 	constructor() {
 		log.transports.file.level = 'info'
@@ -133,11 +126,22 @@ ipcMain.handle('get-default-watched-dir', () => {
 	return null
 })
 
+// Helper to send updates to renderer
+const sendDirectoryUpdate = (event: string, filePath: string) => {
+	if (appWindow) {
+		appWindow.webContents.send('directory:update', { event, filePath })
+	}
+}
+
 const watchDirectory = async (dirPath: string) => {
 	if (watcher) {
 		await watcher.close()
 	}
 	watcher = chokidar.watch(dirPath, {
+		ignored: (path, stats) => {
+			// Explicitly return a boolean to satisfy type constraints
+			return stats?.isFile() === true && path.startsWith('.')
+		},
 		persistent: true,
 		ignoreInitial: false,
 		depth: Infinity,

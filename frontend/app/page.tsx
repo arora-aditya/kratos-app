@@ -2,6 +2,7 @@
 
 import styles from './page.module.css'
 import { useEffect, useState } from 'react'
+import { updateDirectory } from './util/directory'
 
 export default function Home() {
 	const [dirPath, setDirPath] = useState('')
@@ -13,6 +14,7 @@ export default function Home() {
 		if (!window.BloopAPI) return	
 		window.BloopAPI.onDirectoryUpdate((data) => {
 			setEvents((prev) => [data, ...prev])
+			updateDirectory(data.event, data.filePath)
 		})
 		window.BloopAPI.getDefaultWatchedDir().then((dirPath) => {
 			if (dirPath) {
@@ -20,7 +22,7 @@ export default function Home() {
 				setWatching(true)
 			}
 		})
-	}, [])
+	}, []);
 
 	const handleSelectDirectory = async () => {
 		setStatus('')
