@@ -1,0 +1,17 @@
+import crypto from 'crypto'
+import fs from 'fs'
+
+export function generateFileHash(filePath: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const hash = crypto.createHash('md5')
+		const stream = fs.createReadStream(filePath)
+
+		stream.on('data', data => hash.update(data))
+		stream.on('end', () => resolve(hash.digest('hex')))
+		stream.on('error', reject)
+	})
+}
+
+export function generateFileHashFromBuffer(buffer: Buffer): string {
+	return crypto.createHash('md5').update(buffer).digest('hex')
+}

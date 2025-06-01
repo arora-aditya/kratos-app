@@ -16,6 +16,10 @@ let appWindow: BrowserWindow | null = null
 // Directory watcher event emitter
 let watcher: FSWatcher | null = null
 
+// Track sync status
+let isSyncing = false
+const pendingSyncFiles = new Set<string>()
+
 class AppUpdater {
 	constructor() {
 		log.transports.file.level = 'info'
@@ -98,12 +102,12 @@ app.on('window-all-closed', () => {
 const store = new ElectronStore()
 
 function storeGet(key: string) {
-	// @ts-ignore
+	// @ts-expect-error - store.get has dynamic typing
 	return store.get(key)
 }
 
-function storeSet(key: string, value: any) {
-	// @ts-ignore
+function storeSet(key: string, value: unknown) {
+	// @ts-expect-error - store.set has dynamic typing
 	store.set(key, value)
 }
 
@@ -120,7 +124,7 @@ ipcMain.handle('sample:ping', () => {
 ipcMain.handle('get-default-watched-dir', () => {
 	const result = storeGet('watchedDir') as string
 	if (result) {
-		const unused = watchDirectory(result)
+		void watchDirectory(result)
 		return result
 	}
 	return null
@@ -130,6 +134,48 @@ ipcMain.handle('get-default-watched-dir', () => {
 const sendDirectoryUpdate = (event: string, filePath: string) => {
 	if (appWindow) {
 		appWindow.webContents.send('directory:update', { event, filePath })
+	}
+}
+
+// Helper to sync file changes with backend
+const syncFileWithBackend = async (event: string, filePath: string) => {
+	try {
+		// Avoid duplicate sync requests for the same file
+		if (pendingSyncFiles.has(filePath)) {
+			return
+		}
+
+		pendingSyncFiles.add(filePath)
+
+		// Send sync request to renderer process which has access to API service
+		if (appWindow) {
+			appWindow.webContents.send('sync:file-change', { event, filePath })
+		}
+
+		// Remove from pending after a delay
+		setTimeout(() => {
+			pendingSyncFiles.delete(filePath)
+		}, 5000)
+	} catch (error) {
+		console.error(`Failed to sync file change: ${error}`)
+	}
+}
+
+// Helper to perform initial directory sync
+const performInitialSync = async (dirPath: string) => {
+	try {
+		isSyncing = true
+
+		// Send initial sync request to renderer
+		if (appWindow) {
+			appWindow.webContents.send('sync:initial', { dirPath })
+		}
+
+		console.log(`Started initial sync for: ${dirPath}`)
+	} catch (error) {
+		console.error(`Failed to perform initial sync: ${error}`)
+	} finally {
+		isSyncing = false
 	}
 }
 
@@ -148,14 +194,49 @@ const watchDirectory = async (dirPath: string) => {
 	})
 	watcher.on('all', (event: string, filePath: string) => {
 		sendDirectoryUpdate(event, filePath)
+
+		// Also sync changes with backend (with debouncing)
+		if (!isSyncing && (event === 'add' || event === 'change')) {
+			syncFileWithBackend(event, filePath)
+		}
 	})
+
+	// Perform initial sync after watcher is set up
+	setTimeout(() => {
+		performInitialSync(dirPath)
+	}, 1000) // Small delay to ensure watcher is fully initialized
 	return `Watching ${dirPath}`
 }
 
 // IPC handler to start watching a directory recursively
 ipcMain.handle('directory:watch', async (_event, dirPath: string) => {
-	return watchDirectory(dirPath)
+	const result = await watchDirectory(dirPath)
+	return result
 })
+
+// IPC handler for sync completion notifications
+ipcMain.handle(
+	'sync:completed',
+	async (
+		_event,
+		data: { type: string; success: boolean; details?: unknown }
+	) => {
+		console.log(
+			`Sync completed: ${data.type}, success: ${data.success}`,
+			data.details
+		)
+		return true
+	}
+)
+
+// IPC handler for sync error notifications
+ipcMain.handle(
+	'sync:error',
+	async (_event, data: { type: string; error: string; filePath?: string }) => {
+		console.error(`Sync error: ${data.type}`, data.error, data.filePath)
+		return true
+	}
+)
 
 // IPC handler to open a folder selection dialog
 ipcMain.handle('dialog:selectDirectory', async () => {
