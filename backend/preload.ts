@@ -19,7 +19,22 @@ contextBridge.exposeInMainWorld('BloopAPI', {
 		)
 	},
 	selectDirectory: () => ipcRenderer.invoke('dialog:selectDirectory'),
-	// Sync-related functions
+	
+	// File sync methods
+	generateFileHash: (filePath: string) => 
+		ipcRenderer.invoke('file:generateHash', filePath),
+	getFileStats: (filePath: string) => 
+		ipcRenderer.invoke('file:getStats', filePath),
+	syncFile: (filePath: string, fileName: string, folderId: number, userId: number = 1) => 
+		ipcRenderer.invoke('file:sync', filePath, fileName, folderId, userId),
+	getDirectoryFiles: (directoryPath: string) => 
+		ipcRenderer.invoke('directory:getFiles', directoryPath),
+	bulkSyncFiles: (files: Array<{ filePath: string; fileName: string; folderId: number }>, userId: number = 1) => 
+		ipcRenderer.invoke('file:bulkSync', files, userId),
+	syncDirectoryFiles: (directoryPath: string, folderId: number, userId: number = 1) => 
+		ipcRenderer.invoke('directory:syncFiles', directoryPath, folderId, userId),
+	
+	// Generic sync-related functions
 	on: (channel: string, callback: (data: unknown) => void) => {
 		ipcRenderer.on(channel, (_event: unknown, data: unknown) => callback(data))
 	},

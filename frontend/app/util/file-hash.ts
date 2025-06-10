@@ -1,17 +1,18 @@
-import crypto from 'crypto'
-import fs from 'fs'
-
-export function generateFileHash(filePath: string): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const hash = crypto.createHash('md5')
-		const stream = fs.createReadStream(filePath)
-
-		stream.on('data', data => hash.update(data))
-		stream.on('end', () => resolve(hash.digest('hex')))
-		stream.on('error', reject)
-	})
+export async function generateFileHash(filePath: string): Promise<string> {
+	if (typeof window !== 'undefined' && window.BloopAPI) {
+		return await window.BloopAPI.generateFileHash(filePath)
+	} else {
+		throw new Error('Electron API not available for file hash generation')
+	}
 }
 
 export function generateFileHashFromBuffer(buffer: Buffer): string {
-	return crypto.createHash('md5').update(buffer).digest('hex')
+	// For browser environments, we'd need a different approach
+	// This function is for Buffer objects which are typically used in Node.js
+	if (typeof window === 'undefined') {
+		const crypto = require('crypto')
+		return crypto.createHash('md5').update(buffer).digest('hex')
+	} else {
+		throw new Error('Buffer hash generation not supported in browser environment')
+	}
 }

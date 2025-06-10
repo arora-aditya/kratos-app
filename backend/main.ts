@@ -4,6 +4,8 @@ import electronIsDev from 'electron-is-dev'
 import log from 'electron-log'
 import ElectronStore from 'electron-store'
 import electronUpdater from 'electron-updater'
+import fs from 'fs'
+import crypto from 'crypto'
 import path from 'node:path'
 import { dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -109,6 +111,88 @@ function storeGet(key: string) {
 function storeSet(key: string, value: unknown) {
 	// @ts-expect-error - store.set has dynamic typing
 	store.set(key, value)
+}
+
+/*
+ * ======================================================================================
+ *                                File System Helpers
+ * ======================================================================================
+ */
+
+// Generate file hash for deduplication
+function generateFileHash(filePath: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const hash = crypto.createHash('md5')
+		const stream = fs.createReadStream(filePath)
+		
+		stream.on('data', (data) => hash.update(data))
+		stream.on('end', () => resolve(hash.digest('hex')))
+		stream.on('error', reject)
+	})
+}
+
+// Get file stats
+async function getFileStats(filePath: string) {
+	try {
+		const stats = fs.statSync(filePath)
+		return {
+			size: stats.size,
+			lastModified: stats.mtime.toISOString(),
+		}
+	} catch (error) {
+		throw new Error(`Failed to get file stats: ${error}`)
+	}
+}
+
+// Sync a single file
+async function syncFile(filePath: string, fileName: string, folderId: number, userId: number = 1) {
+	try {
+		const fileHash = await generateFileHash(filePath)
+		const stats = await getFileStats(filePath)
+		
+		return {
+			file_path: filePath,
+			file_name: fileName,
+			file_hash: fileHash,
+			folder_id: folderId,
+			user_id: userId,
+			file_size: stats.size,
+			last_modified: stats.lastModified,
+		}
+	} catch (error) {
+		throw new Error(`Failed to sync file ${filePath}: ${error}`)
+	}
+}
+
+// Get all files in a directory
+function getDirectoryFiles(directoryPath: string) {
+	try {
+		const files = fs.readdirSync(directoryPath, { withFileTypes: true })
+		return files
+			.filter(dirent => dirent.isFile())
+			.map(dirent => ({
+				filePath: path.join(directoryPath, dirent.name),
+				fileName: dirent.name,
+			}))
+	} catch (error) {
+		throw new Error(`Failed to read directory ${directoryPath}: ${error}`)
+	}
+}
+
+// Bulk sync multiple files
+async function bulkSyncFiles(files: Array<{ filePath: string; fileName: string; folderId: number }>, userId: number = 1) {
+	const syncRequests = []
+	
+	for (const file of files) {
+		try {
+			const syncData = await syncFile(file.filePath, file.fileName, file.folderId, userId)
+			syncRequests.push(syncData)
+		} catch (error) {
+			console.error(`Failed to process file ${file.filePath}:`, error)
+		}
+	}
+	
+	return syncRequests
 }
 
 /*
@@ -248,4 +332,69 @@ ipcMain.handle('dialog:selectDirectory', async () => {
 	}
 	storeSet('watchedDir', result.filePaths[0] as string)
 	return result.filePaths[0]
+})
+
+/*
+ * ======================================================================================
+ *                                File Sync IPC Handlers
+ * ======================================================================================
+ */
+
+// Generate file hash
+ipcMain.handle('file:generateHash', async (_event, filePath: string) => {
+	try {
+		return await generateFileHash(filePath)
+	} catch (error) {
+		throw new Error(`Failed to generate hash for ${filePath}: ${error}`)
+	}
+})
+
+// Get file stats
+ipcMain.handle('file:getStats', async (_event, filePath: string) => {
+	try {
+		return await getFileStats(filePath)
+	} catch (error) {
+		throw new Error(`Failed to get stats for ${filePath}: ${error}`)
+	}
+})
+
+// Sync single file
+ipcMain.handle('file:sync', async (_event, filePath: string, fileName: string, folderId: number, userId: number = 1) => {
+	try {
+		return await syncFile(filePath, fileName, folderId, userId)
+	} catch (error) {
+		throw new Error(`Failed to sync file ${filePath}: ${error}`)
+	}
+})
+
+// Get directory files
+ipcMain.handle('directory:getFiles', async (_event, directoryPath: string) => {
+	try {
+		return getDirectoryFiles(directoryPath)
+	} catch (error) {
+		throw new Error(`Failed to get files from ${directoryPath}: ${error}`)
+	}
+})
+
+// Bulk sync files
+ipcMain.handle('file:bulkSync', async (_event, files: Array<{ filePath: string; fileName: string; folderId: number }>, userId: number = 1) => {
+	try {
+		return await bulkSyncFiles(files, userId)
+	} catch (error) {
+		throw new Error(`Failed to bulk sync files: ${error}`)
+	}
+})
+
+// Sync directory files
+ipcMain.handle('directory:syncFiles', async (_event, directoryPath: string, folderId: number, userId: number = 1) => {
+	try {
+		const files = getDirectoryFiles(directoryPath)
+		const filesWithFolderId = files.map(file => ({
+			...file,
+			folderId
+		}))
+		return await bulkSyncFiles(filesWithFolderId, userId)
+	} catch (error) {
+		throw new Error(`Failed to sync directory files: ${error}`)
+	}
 })

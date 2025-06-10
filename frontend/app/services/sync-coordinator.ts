@@ -55,7 +55,6 @@ class SyncCoordinator {
 			// Sync the directory structure with backend
 			await apiService.syncDirectoryStructure(
 				this.userId,
-				data.dirPath,
 				directory.structure
 			)
 
@@ -74,7 +73,7 @@ class SyncCoordinator {
 						)
 						console.log(
 							`Sync result for ${fullFolderPath}:`,
-							syncResult.summary
+							syncResult.results.map((result) => result.action)
 						)
 					}
 				} catch (error) {
