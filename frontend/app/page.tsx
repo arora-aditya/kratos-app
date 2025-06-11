@@ -2,30 +2,47 @@
 
 import styles from './page.module.css'
 import { useEffect, useState } from 'react'
-import { updateDirectory } from './util/directory'
+import FileTree from './components/FileTree'
+import { syncCoordinator } from './services/sync-coordinator'
 
 export default function Home() {
-	const [dirPath, setDirPath] = useState('')
+	const [dirPath, setDirPath] = useState<string | null>(null)
 	const [watching, setWatching] = useState(false)
-	const [events, setEvents] = useState<{ event: string; filePath: string }[]>([])
 	const [status, setStatus] = useState('')
 
 	useEffect(() => {
-		if (!window.BloopAPI) return	
-		window.BloopAPI.onDirectoryUpdate((data) => {
-			setEvents((prev) => [data, ...prev])
-			updateDirectory(data.event, data.filePath)
+		if (!window.BloopAPI) return
+
+		// Set up file change listeners
+		window.BloopAPI.onFileChangesBatch(data => {
+			console.log(
+				'File changes batch received:',
+				data.changes.length,
+				'changes'
+			)
+			// Sync changes with backend through sync coordinator
+			syncCoordinator.handleFileChangesBatch(data.changes)
 		})
-		window.BloopAPI.getDefaultWatchedDir().then((dirPath) => {
-			if (dirPath) {
-				setDirPath(dirPath)
+
+		window.BloopAPI.onDirectoryScanComplete(data => {
+			console.log('Directory scan completed:', data.dirPath)
+			setStatus('Directory scan completed')
+			// Trigger initial sync with backend
+			syncCoordinator.handleInitialSync(data.dirPath)
+		})
+
+		// Check for default watched directory
+		window.BloopAPI.getDefaultWatchedDir().then(async savedDirPath => {
+			if (savedDirPath) {
+				setDirPath(savedDirPath)
 				setWatching(true)
+				setStatus('Watching directory...')
 			}
 		})
-	}, []);
+	}, [])
 
 	const handleSelectDirectory = async () => {
-		setStatus('')
+		setStatus('Selecting directory...')
 		const selected = await window.BloopAPI.selectDirectory()
 		if (selected) {
 			setDirPath(selected)
@@ -43,24 +60,41 @@ export default function Home() {
 		<div className={styles.wrapper}>
 			<main className={styles.main}>
 				<div style={{ margin: '24px 0', width: '100%' }}>
-					<button onClick={handleSelectDirectory} style={{ padding: '8px 16px', borderRadius: 4, background: '#8be9fd', color: '#222', border: 'none', marginRight: 8 }}>
-						Select Folder
+					<button
+						onClick={handleSelectDirectory}
+						style={{
+							padding: '12px 24px',
+							borderRadius: '6px',
+							background: '#8be9fd',
+							color: '#222',
+							border: 'none',
+							marginRight: '16px',
+							cursor: 'pointer',
+							fontSize: '14px',
+							fontWeight: 'bold',
+						}}
+					>
+						Select Directory
 					</button>
-					{dirPath && <span style={{ color: '#fff', marginRight: 16 }}>Watching: {dirPath}</span>}
-					{status && <span style={{ color: '#50fa7b' }}>{status}</span>}
+					{watching && dirPath && (
+						<span style={{ color: '#50fa7b', fontSize: '14px' }}>
+							Watching: {dirPath}
+						</span>
+					)}
+					{status && (
+						<div
+							style={{
+								color: '#ff79c6',
+								marginTop: '8px',
+								fontSize: '12px',
+							}}
+						>
+							Status: {status}
+						</div>
+					)}
 				</div>
-				{watching && (
-					<div style={{ width: '100%', maxHeight: 300, overflowY: 'auto', background: '#222', borderRadius: 8, padding: 12 }}>
-						<h4 style={{ color: '#8be9fd' }}>Directory Events</h4>
-						<ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-							{events.map((ev, idx) => (
-								<li key={idx} style={{ color: '#fff', fontSize: 13, marginBottom: 4 }}>
-									<strong>{ev.event}</strong>: {ev.filePath}
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
+
+				<FileTree watchedDir={dirPath} />
 			</main>
 		</div>
 	)
