@@ -22,7 +22,7 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 		try {
 			const [fileList, folderList] = await Promise.all([
 				apiService.getFiles(1),
-				apiService.getFolders(1)
+				apiService.getFolders(1),
 			])
 			setFiles(fileList)
 			setFolders(folderList)
@@ -47,39 +47,43 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 
 	if (!watchedDir) {
 		return (
-			<div style={{ 
-				color: '#888', 
-				textAlign: 'center', 
-				padding: '40px 20px',
-				background: '#222',
-				borderRadius: '8px',
-				margin: '20px 0'
-			}}>
+			<div
+				style={{
+					color: '#888',
+					textAlign: 'center',
+					padding: '40px 20px',
+					background: '#222',
+					borderRadius: '8px',
+					margin: '20px 0',
+				}}
+			>
 				No directory selected
 			</div>
 		)
 	}
 
 	return (
-		<div style={{
-			background: '#222',
-			borderRadius: '8px',
-			padding: '16px',
-			margin: '20px 0',
-			maxHeight: '600px',
-			overflowY: 'auto'
-		}}>
-			<div style={{
-				display: 'flex',
-				justifyContent: 'space-between',
-				alignItems: 'center',
-				marginBottom: '16px',
-				borderBottom: '1px solid #444',
-				paddingBottom: '12px'
-			}}>
-				<h3 style={{ color: '#8be9fd', margin: 0 }}>
-					📁 {watchedDir}
-				</h3>
+		<div
+			style={{
+				background: '#222',
+				borderRadius: '8px',
+				padding: '16px',
+				margin: '20px 0',
+				maxHeight: '600px',
+				overflowY: 'auto',
+			}}
+		>
+			<div
+				style={{
+					display: 'flex',
+					justifyContent: 'space-between',
+					alignItems: 'center',
+					marginBottom: '16px',
+					borderBottom: '1px solid #444',
+					paddingBottom: '12px',
+				}}
+			>
+				<h3 style={{ color: '#8be9fd', margin: 0 }}>📁 {watchedDir}</h3>
 				<button
 					onClick={syncData}
 					style={{
@@ -89,7 +93,7 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 						color: '#222',
 						border: 'none',
 						fontSize: '12px',
-						cursor: 'pointer'
+						cursor: 'pointer',
 					}}
 				>
 					Refresh
@@ -105,7 +109,7 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 					{folders.map(folder => {
 						const folderFiles = getFolderFiles(folder.id)
 						const isExpanded = expandedFolders.has(folder.id)
-						
+
 						return (
 							<div key={folder.id} style={{ marginBottom: '8px' }}>
 								<div
@@ -118,31 +122,33 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 										borderRadius: '4px',
 										cursor: 'pointer',
 										color: '#fff',
-										fontSize: '14px'
+										fontSize: '14px',
 									}}
 								>
 									<span style={{ marginRight: '8px', fontSize: '12px' }}>
 										{isExpanded ? '📂' : '📁'}
 									</span>
-									<span style={{ flex: 1 }}>
-										{folder.folder_name}
-									</span>
-									<span style={{ 
-										color: '#8be9fd', 
-										fontSize: '12px',
-										marginLeft: '8px'
-									}}>
+									<span style={{ flex: 1 }}>{folder.folder_name}</span>
+									<span
+										style={{
+											color: '#8be9fd',
+											fontSize: '12px',
+											marginLeft: '8px',
+										}}
+									>
 										{folderFiles.length} files
 									</span>
 								</div>
-								
+
 								{isExpanded && folderFiles.length > 0 && (
-									<div style={{ 
-										marginLeft: '20px', 
-										marginTop: '4px',
-										borderLeft: '2px solid #444',
-										paddingLeft: '12px'
-									}}>
+									<div
+										style={{
+											marginLeft: '20px',
+											marginTop: '4px',
+											borderLeft: '2px solid #444',
+											paddingLeft: '12px',
+										}}
+									>
 										{folderFiles.map(file => (
 											<div
 												key={file.id}
@@ -151,22 +157,26 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 													background: '#2a2a2a',
 													borderRadius: '3px',
 													marginBottom: '2px',
-													fontSize: '12px'
+													fontSize: '12px',
 												}}
 											>
-												<div style={{ 
-													color: '#fff', 
-													fontWeight: 'bold',
-													marginBottom: '2px'
-												}}>
+												<div
+													style={{
+														color: '#fff',
+														fontWeight: 'bold',
+														marginBottom: '2px',
+													}}
+												>
 													📄 {file.file_name}
 												</div>
 												{file.file_summary && (
-													<div style={{ 
-														color: '#ccc', 
-														fontSize: '11px',
-														marginBottom: '2px'
-													}}>
+													<div
+														style={{
+															color: '#ccc',
+															fontSize: '11px',
+															marginBottom: '2px',
+														}}
+													>
 														{file.file_summary}
 													</div>
 												)}

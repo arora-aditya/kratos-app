@@ -7,7 +7,11 @@ class SyncCoordinator {
 	private processingQueue = new Set<string>()
 
 	// Handle different sync action types
-	private handleSyncAction(action: SyncAction, fileName: string, filePath: string) {
+	private handleSyncAction(
+		action: SyncAction,
+		fileName: string,
+		filePath: string
+	) {
 		switch (action) {
 			case 'created':
 				console.log(`✨ File created: ${fileName}`)
@@ -28,9 +32,11 @@ class SyncCoordinator {
 	}
 
 	// Handle batched file changes from Electron
-	async handleFileChangesBatch(changes: Array<{ event: string; filePath: string }>) {
+	async handleFileChangesBatch(
+		changes: Array<{ event: string; filePath: string }>
+	) {
 		console.log(`Processing ${changes.length} file changes`)
-		
+
 		for (const change of changes) {
 			// Skip if already processing this file
 			if (this.processingQueue.has(change.filePath)) {
@@ -38,11 +44,14 @@ class SyncCoordinator {
 			}
 
 			this.processingQueue.add(change.filePath)
-			
+
 			try {
 				await this.processFileChange(change.event, change.filePath)
 			} catch (error) {
-				console.error(`Failed to process file change: ${change.filePath}`, error)
+				console.error(
+					`Failed to process file change: ${change.filePath}`,
+					error
+				)
 			} finally {
 				// Remove from queue after a delay to prevent rapid re-processing
 				setTimeout(() => {
@@ -76,7 +85,7 @@ class SyncCoordinator {
 		try {
 			const folderName = path.basename(dirPath)
 			console.log(`Creating folder: ${folderName} at ${dirPath}`)
-			
+
 			await apiService.createFolderIfNotExists(folderName, dirPath, this.userId)
 		} catch (error) {
 			console.error(`Failed to create folder for ${dirPath}:`, error)
@@ -88,16 +97,25 @@ class SyncCoordinator {
 		try {
 			const fileName = path.basename(filePath)
 			const dirPath = path.dirname(filePath)
-			
+
 			// First ensure the parent folder exists
 			const folderName = path.basename(dirPath)
-			const folder = await apiService.createFolderIfNotExists(folderName, dirPath, this.userId)
-			
+			const folder = await apiService.createFolderIfNotExists(
+				folderName,
+				dirPath,
+				this.userId
+			)
+
 			if (folder) {
 				console.log(`File added: ${fileName} in folder ${folder.folder_name}`)
-				
+
 				// Actually sync the file to the backend
-				const syncResult = await apiService.syncFile(filePath, fileName, folder.id, this.userId)
+				const syncResult = await apiService.syncFile(
+					filePath,
+					fileName,
+					folder.id,
+					this.userId
+				)
 				this.handleSyncAction(syncResult.action, fileName, filePath)
 			}
 		} catch (error) {
@@ -118,7 +136,11 @@ class SyncCoordinator {
 
 			// Create or get the root folder
 			const rootFolderName = path.basename(dirPath)
-			await apiService.createFolderIfNotExists(rootFolderName, dirPath, this.userId)
+			await apiService.createFolderIfNotExists(
+				rootFolderName,
+				dirPath,
+				this.userId
+			)
 
 			console.log(`Initial sync completed for: ${dirPath}`)
 		} catch (error) {

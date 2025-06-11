@@ -122,10 +122,10 @@ function storeSet(key: string, value: unknown) {
 // Batch and dispatch file changes to UI
 const batchDispatchChanges = () => {
 	if (changeBuffer.size === 0) return
-	
+
 	const changes = Array.from(changeBuffer.values())
 	changeBuffer.clear()
-	
+
 	if (appWindow) {
 		appWindow.webContents.send('file-changes-batch', { changes })
 	}
@@ -161,7 +161,7 @@ const watchDirectory = async (dirPath: string) => {
 	if (watcher) {
 		await watcher.close()
 	}
-	
+
 	watcher = chokidar.watch(dirPath, {
 		ignored: (path, stats) => {
 			// Ignore hidden files and system files
@@ -171,7 +171,7 @@ const watchDirectory = async (dirPath: string) => {
 		ignoreInitial: false,
 		depth: Infinity,
 	})
-	
+
 	watcher.on('all', (event: string, filePath: string) => {
 		dispatchFileChange(event, filePath)
 	})
@@ -183,7 +183,7 @@ const watchDirectory = async (dirPath: string) => {
 		}
 		console.log(`Directory scan completed for: ${dirPath}`)
 	}, 1000)
-	
+
 	return `Watching ${dirPath}`
 }
 
@@ -234,7 +234,10 @@ ipcMain.handle('dialog:selectDirectory', async () => {
 ipcMain.handle('file:generateHash', async (_event, filePath: string) => {
 	try {
 		const fileBuffer = fs.readFileSync(filePath)
-		return crypto.createHash('md5').update(fileBuffer as any).digest('hex')
+		return crypto
+			.createHash('md5')
+			.update(new Uint8Array(fileBuffer))
+			.digest('hex')
 	} catch (error) {
 		throw new Error(`Failed to generate hash for ${filePath}: ${error}`)
 	}
@@ -254,25 +257,37 @@ ipcMain.handle('file:getStats', async (_event, filePath: string) => {
 })
 
 // Sync single file - combine hash and stats
-ipcMain.handle('file:sync', async (_event, filePath: string, fileName: string, folderId: number, userId: number = 1) => {
-	try {
-		// Generate hash
-		const fileBuffer = fs.readFileSync(filePath)
-		const fileHash = crypto.createHash('md5').update(fileBuffer as any).digest('hex')
-		
-		// Get stats
-		const stats = fs.statSync(filePath)
-		
-		return {
-			file_path: filePath,
-			file_name: fileName,
-			file_hash: fileHash,
-			folder_id: folderId,
-			user_id: userId,
-			file_size: stats.size,
-			last_modified: stats.mtime.toISOString(),
+ipcMain.handle(
+	'file:sync',
+	async (
+		_event,
+		filePath: string,
+		fileName: string,
+		folderId: number,
+		userId: number = 1
+	) => {
+		try {
+			// Generate hash
+			const fileBuffer = fs.readFileSync(filePath)
+			const fileHash = crypto
+				.createHash('md5')
+				.update(new Uint8Array(fileBuffer))
+				.digest('hex')
+
+			// Get stats
+			const stats = fs.statSync(filePath)
+
+			return {
+				file_path: filePath,
+				file_name: fileName,
+				file_hash: fileHash,
+				folder_id: folderId,
+				user_id: userId,
+				file_size: stats.size,
+				last_modified: stats.mtime.toISOString(),
+			}
+		} catch (error) {
+			throw new Error(`Failed to sync file ${filePath}: ${error}`)
 		}
-	} catch (error) {
-		throw new Error(`Failed to sync file ${filePath}: ${error}`)
 	}
-})
+)

@@ -221,7 +221,11 @@ class ApiService {
 	): Promise<void> {
 		const syncNode = async (node: any, currentPath: string = '') => {
 			// Check if node and children exist and children is a Map
-			if (!node || !node.children || typeof node.children.entries !== 'function') {
+			if (
+				!node ||
+				!node.children ||
+				typeof node.children.entries !== 'function'
+			) {
 				console.warn('Invalid node structure, skipping:', node)
 				return
 			}
@@ -273,8 +277,13 @@ class ApiService {
 		try {
 			if (typeof window !== 'undefined' && window.BloopAPI) {
 				// Get file metadata using Electron
-				const syncData = await window.BloopAPI.syncFile(filePath, fileName, folderId, userId)
-				
+				const syncData = await window.BloopAPI.syncFile(
+					filePath,
+					fileName,
+					folderId,
+					userId
+				)
+
 				// Send to backend API
 				const response = await fetch(`${this.baseUrl}/files/sync`, {
 					method: 'POST',
@@ -308,7 +317,6 @@ class ApiService {
 			}
 		}
 	}
-
 }
 
 export const apiService = new ApiService()

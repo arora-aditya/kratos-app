@@ -13,6 +13,8 @@ export function generateFileHashFromBuffer(buffer: Buffer): string {
 		const crypto = require('crypto')
 		return crypto.createHash('md5').update(buffer).digest('hex')
 	} else {
-		throw new Error('Buffer hash generation not supported in browser environment')
+		throw new Error(
+			'Buffer hash generation not supported in browser environment'
+		)
 	}
 }

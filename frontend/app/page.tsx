@@ -14,13 +14,17 @@ export default function Home() {
 		if (!window.BloopAPI) return
 
 		// Set up file change listeners
-		window.BloopAPI.onFileChangesBatch((data) => {
-			console.log('File changes batch received:', data.changes.length, 'changes')
+		window.BloopAPI.onFileChangesBatch(data => {
+			console.log(
+				'File changes batch received:',
+				data.changes.length,
+				'changes'
+			)
 			// Sync changes with backend through sync coordinator
 			syncCoordinator.handleFileChangesBatch(data.changes)
 		})
 
-		window.BloopAPI.onDirectoryScanComplete((data) => {
+		window.BloopAPI.onDirectoryScanComplete(data => {
 			console.log('Directory scan completed:', data.dirPath)
 			setStatus('Directory scan completed')
 			// Trigger initial sync with backend
@@ -28,7 +32,7 @@ export default function Home() {
 		})
 
 		// Check for default watched directory
-		window.BloopAPI.getDefaultWatchedDir().then(async (savedDirPath) => {
+		window.BloopAPI.getDefaultWatchedDir().then(async savedDirPath => {
 			if (savedDirPath) {
 				setDirPath(savedDirPath)
 				setWatching(true)
@@ -67,7 +71,7 @@ export default function Home() {
 							marginRight: '16px',
 							cursor: 'pointer',
 							fontSize: '14px',
-							fontWeight: 'bold'
+							fontWeight: 'bold',
 						}}
 					>
 						Select Directory
@@ -78,11 +82,13 @@ export default function Home() {
 						</span>
 					)}
 					{status && (
-						<div style={{ 
-							color: '#ff79c6', 
-							marginTop: '8px',
-							fontSize: '12px'
-						}}>
+						<div
+							style={{
+								color: '#ff79c6',
+								marginTop: '8px',
+								fontSize: '12px',
+							}}
+						>
 							Status: {status}
 						</div>
 					)}
