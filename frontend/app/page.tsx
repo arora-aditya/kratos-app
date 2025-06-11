@@ -1,9 +1,10 @@
 'use client'
 
-import styles from './page.module.css'
 import { useEffect, useState } from 'react'
 import FileTree from './components/FileTree'
 import { syncCoordinator } from './services/sync-coordinator'
+import { Button } from '../components/ui/button'
+import { FolderOpen, Eye } from 'lucide-react'
 
 export default function Home() {
 	const [dirPath, setDirPath] = useState<string | null>(null)
@@ -57,40 +58,21 @@ export default function Home() {
 	}
 
 	return (
-		<div className={styles.wrapper}>
-			<main className={styles.main}>
-				<div style={{ margin: '24px 0', width: '100%' }}>
-					<button
-						onClick={handleSelectDirectory}
-						style={{
-							padding: '12px 24px',
-							borderRadius: '6px',
-							background: '#8be9fd',
-							color: '#222',
-							border: 'none',
-							marginRight: '16px',
-							cursor: 'pointer',
-							fontSize: '14px',
-							fontWeight: 'bold',
-						}}
-					>
+		<div className="min-h-screen bg-background text-foreground font-sans">
+			<main className="container mx-auto px-4 py-8">
+				<div className="mb-6 w-full">
+					<Button onClick={handleSelectDirectory} className="mr-4 gap-2">
+						<FolderOpen className="w-4 h-4" />
 						Select Directory
-					</button>
+					</Button>
 					{watching && dirPath && (
-						<span style={{ color: '#50fa7b', fontSize: '14px' }}>
+						<span className="text-green text-sm flex items-center gap-1">
+							<Eye className="w-4 h-4" />
 							Watching: {dirPath}
 						</span>
 					)}
 					{status && (
-						<div
-							style={{
-								color: '#ff79c6',
-								marginTop: '8px',
-								fontSize: '12px',
-							}}
-						>
-							Status: {status}
-						</div>
+						<div className="text-pink mt-2 text-xs">Status: {status}</div>
 					)}
 				</div>
 
