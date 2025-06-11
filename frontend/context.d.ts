@@ -3,16 +3,17 @@
  *********************************************************************/
 
 export interface IBloopAPI {
-	foo: string
+	// Basic functionality
 	ping: () => Promise<string>
-	watchDirectory: (dirPath: string) => Promise<string>
-	onDirectoryUpdate: (
-		callback: (data: { event: string; filePath: string }) => void
-	) => void
-	selectDirectory: () => Promise<string | null>
 	getDefaultWatchedDir: () => Promise<string | null>
+	selectDirectory: () => Promise<string | null>
+	watchDirectory: (dirPath: string) => Promise<string>
 	
-	// File sync methods
+	// File change event listeners
+	onFileChangesBatch: (callback: (data: { changes: Array<{ event: string; filePath: string }> }) => void) => void
+	onDirectoryScanComplete: (callback: (data: { dirPath: string }) => void) => void
+	
+	// File operations for sync
 	generateFileHash: (filePath: string) => Promise<string>
 	getFileStats: (filePath: string) => Promise<{ size: number; lastModified: string }>
 	syncFile: (filePath: string, fileName: string, folderId: number, userId?: number) => Promise<{
@@ -24,30 +25,9 @@ export interface IBloopAPI {
 		file_size: number
 		last_modified: string
 	}>
-	getDirectoryFiles: (directoryPath: string) => Promise<Array<{ filePath: string; fileName: string }>>
-	bulkSyncFiles: (files: Array<{ filePath: string; fileName: string; folderId: number }>, userId?: number) => Promise<Array<{
-		file_path: string
-		file_name: string
-		file_hash: string
-		folder_id: number
-		user_id: number
-		file_size: number
-		last_modified: string
-	}>>
-	syncDirectoryFiles: (directoryPath: string, folderId: number, userId?: number) => Promise<Array<{
-		file_path: string
-		file_name: string
-		file_hash: string
-		folder_id: number
-		user_id: number
-		file_size: number
-		last_modified: string
-	}>>
 	
-	// Generic sync-related functions
-	on: (channel: string, callback: (data: unknown) => void) => void
+	// Generic event handling
 	removeListener: (channel: string, callback: (data: unknown) => void) => void
-	invoke: (channel: string, data: unknown) => Promise<unknown>
 }
 
 declare global {

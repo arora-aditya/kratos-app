@@ -1,33 +1,112 @@
-import { apiService } from './api'
-import { directory, updateDirectory } from '../util/directory'
+import { apiService, SyncAction } from './api'
 import path from 'path'
 
 class SyncCoordinator {
 	private userId: number = 1
 	private isInitialSyncRunning: boolean = false
+	private processingQueue = new Set<string>()
 
-	constructor() {
-		// Listen for sync events from main process
-		if (typeof window !== 'undefined' && window.BloopAPI) {
-			this.setupEventListeners()
+	// Handle different sync action types
+	private handleSyncAction(action: SyncAction, fileName: string, filePath: string) {
+		switch (action) {
+			case 'created':
+				console.log(`✨ File created: ${fileName}`)
+				break
+			case 'updated':
+				console.log(`📁 File moved/updated: ${fileName}`)
+				break
+			case 'content_updated':
+				console.log(`📝 File content updated: ${fileName}`)
+				break
+			case 'exists':
+				console.log(`✓ File already exists: ${fileName}`)
+				break
+			default:
+				console.log(`? Unknown sync action (${action}): ${fileName}`)
+				break
 		}
 	}
 
-	private setupEventListeners() {
-		// Listen for initial sync requests
-		window.BloopAPI.on('sync:initial', this.handleInitialSync.bind(this))
+	// Handle batched file changes from Electron
+	async handleFileChangesBatch(changes: Array<{ event: string; filePath: string }>) {
+		console.log(`Processing ${changes.length} file changes`)
+		
+		for (const change of changes) {
+			// Skip if already processing this file
+			if (this.processingQueue.has(change.filePath)) {
+				continue
+			}
 
-		// Listen for file change sync requests
-		window.BloopAPI.on('sync:file-change', this.handleFileChange.bind(this))
-
-		// Listen for directory updates to maintain structure
-		window.BloopAPI.on(
-			'directory:update',
-			this.handleDirectoryUpdate.bind(this)
-		)
+			this.processingQueue.add(change.filePath)
+			
+			try {
+				await this.processFileChange(change.event, change.filePath)
+			} catch (error) {
+				console.error(`Failed to process file change: ${change.filePath}`, error)
+			} finally {
+				// Remove from queue after a delay to prevent rapid re-processing
+				setTimeout(() => {
+					this.processingQueue.delete(change.filePath)
+				}, 1000)
+			}
+		}
 	}
 
-	private async handleInitialSync(data: { dirPath: string }) {
+	// Process individual file change
+	private async processFileChange(event: string, filePath: string) {
+		console.log(`Processing file change: ${event} - ${filePath}`)
+
+		if (event === 'addDir') {
+			// Handle new directory
+			await this.handleDirectoryAdd(filePath)
+		} else if (event === 'add' || event === 'change') {
+			// Handle file add/change
+			await this.handleFileAdd(filePath)
+		} else if (event === 'unlinkDir') {
+			// Handle directory removal
+			console.log(`Directory removed: ${filePath}`)
+		} else if (event === 'unlink') {
+			// Handle file removal
+			console.log(`File removed: ${filePath}`)
+		}
+	}
+
+	// Handle directory addition
+	private async handleDirectoryAdd(dirPath: string) {
+		try {
+			const folderName = path.basename(dirPath)
+			console.log(`Creating folder: ${folderName} at ${dirPath}`)
+			
+			await apiService.createFolderIfNotExists(folderName, dirPath, this.userId)
+		} catch (error) {
+			console.error(`Failed to create folder for ${dirPath}:`, error)
+		}
+	}
+
+	// Handle file addition
+	private async handleFileAdd(filePath: string) {
+		try {
+			const fileName = path.basename(filePath)
+			const dirPath = path.dirname(filePath)
+			
+			// First ensure the parent folder exists
+			const folderName = path.basename(dirPath)
+			const folder = await apiService.createFolderIfNotExists(folderName, dirPath, this.userId)
+			
+			if (folder) {
+				console.log(`File added: ${fileName} in folder ${folder.folder_name}`)
+				
+				// Actually sync the file to the backend
+				const syncResult = await apiService.syncFile(filePath, fileName, folder.id, this.userId)
+				this.handleSyncAction(syncResult.action, fileName, filePath)
+			}
+		} catch (error) {
+			console.error(`Failed to handle file add for ${filePath}:`, error)
+		}
+	}
+
+	// Handle initial directory sync
+	async handleInitialSync(dirPath: string) {
 		if (this.isInitialSyncRunning) {
 			console.log('Initial sync already running, skipping...')
 			return
@@ -35,114 +114,28 @@ class SyncCoordinator {
 
 		try {
 			this.isInitialSyncRunning = true
-			console.log(`Starting initial sync for directory: ${data.dirPath}`)
-
-			// Update the watched directory
-			directory.watchedDir = data.dirPath
+			console.log(`Starting initial sync for directory: ${dirPath}`)
 
 			// Create or get the root folder
-			const rootFolderName = path.basename(data.dirPath)
-			const rootFolder = await apiService.createFolderIfNotExists(
-				rootFolderName,
-				data.dirPath,
-				this.userId
-			)
+			const rootFolderName = path.basename(dirPath)
+			await apiService.createFolderIfNotExists(rootFolderName, dirPath, this.userId)
 
-			if (!rootFolder) {
-				throw new Error('Failed to create root folder')
-			}
-
-			// Sync the directory structure with backend
-			await apiService.syncDirectoryStructure(
-				this.userId,
-				directory.structure
-			)
-
-			// Get all folders and sync their files
-			const folders = await apiService.getFolders(this.userId)
-
-			for (const folder of folders) {
-				try {
-					const fullFolderPath = path.resolve(folder.folder_path)
-					if (fullFolderPath.startsWith(path.resolve(data.dirPath))) {
-						console.log(`Syncing files in folder: ${fullFolderPath}`)
-						const syncResult = await apiService.syncDirectoryFiles(
-							fullFolderPath,
-							folder.id,
-							this.userId
-						)
-						console.log(
-							`Sync result for ${fullFolderPath}:`,
-							syncResult.results.map((result) => result.action)
-						)
-					}
-				} catch (error) {
-					console.error(`Failed to sync folder ${folder.folder_path}:`, error)
-				}
-			}
-
-			// Notify main process of completion
-			window.BloopAPI.invoke('sync:completed', {
-				type: 'initial',
-				success: true,
-				details: { dirPath: data.dirPath },
-			})
-
-			console.log(`Initial sync completed for: ${data.dirPath}`)
+			console.log(`Initial sync completed for: ${dirPath}`)
 		} catch (error) {
 			console.error('Initial sync failed:', error)
-
-			// Notify main process of error
-			window.BloopAPI.invoke('sync:error', {
-				type: 'initial',
-				error: error instanceof Error ? error.message : 'Unknown error',
-			})
 		} finally {
 			this.isInitialSyncRunning = false
 		}
 	}
 
-	private async handleFileChange(data: { event: string; filePath: string }) {
-		try {
-			console.log(`Handling file change: ${data.event} - ${data.filePath}`)
-
-			await apiService.handleDirectoryChange(
-				data.event,
-				data.filePath,
-				this.userId
-			)
-
-			// Notify main process of completion
-			window.BloopAPI.invoke('sync:completed', {
-				type: 'file-change',
-				success: true,
-				details: { event: data.event, filePath: data.filePath },
-			})
-		} catch (error) {
-			console.error(`Failed to handle file change: ${data.filePath}`, error)
-
-			// Notify main process of error
-			window.BloopAPI.invoke('sync:error', {
-				type: 'file-change',
-				error: error instanceof Error ? error.message : 'Unknown error',
-				filePath: data.filePath,
-			})
-		}
-	}
-
-	private handleDirectoryUpdate(data: { event: string; filePath: string }) {
-		// Update the in-memory directory structure
-		updateDirectory(data.event, data.filePath)
-	}
-
-	// Manual sync trigger for UI
-	async triggerManualSync(dirPath: string): Promise<void> {
-		return this.handleInitialSync({ dirPath })
-	}
-
 	// Get sync status
 	isInitialSyncInProgress(): boolean {
 		return this.isInitialSyncRunning
+	}
+
+	// Get processing queue size
+	getQueueSize(): number {
+		return this.processingQueue.size
 	}
 }
 

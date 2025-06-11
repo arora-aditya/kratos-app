@@ -34,10 +34,12 @@ export interface FileSyncRequest {
 	last_modified: string
 }
 
+export type SyncAction = 'created' | 'updated' | 'exists' | 'content_updated'
+
 export interface SyncResult {
 	file_path: string
 	file_id?: number
-	action: string
+	action: SyncAction
 	status: 'success' | 'error'
 	error?: string
 }
@@ -307,117 +309,6 @@ class ApiService {
 		}
 	}
 
-	// Bulk sync multiple files using Electron IPC
-	async bulkSyncFiles(
-		files: Array<{ filePath: string; fileName: string; folderId: number }>,
-		userId: number = 1
-	): Promise<BulkSyncResponse> {
-		try {
-			if (typeof window !== 'undefined' && window.BloopAPI) {
-				// Get file metadata using Electron
-				const syncRequests = await window.BloopAPI.bulkSyncFiles(files, userId)
-
-				// Send to backend API
-				const response = await fetch(`${this.baseUrl}/files/bulk-sync`, {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-					},
-					body: JSON.stringify({
-						files: syncRequests,
-						user_id: userId,
-					}),
-				})
-
-				if (!response.ok) {
-					throw new Error(`Failed to bulk sync files: ${response.statusText}`)
-				}
-
-				return response.json()
-			} else {
-				throw new Error('Electron API not available')
-			}
-		} catch (error) {
-			console.error('Failed to bulk sync files:', error)
-			throw error
-		}
-	}
-
-	// Get all files in a directory and sync them using Electron IPC
-	async syncDirectoryFiles(
-		directoryPath: string,
-		folderId: number,
-		userId: number = 1
-	): Promise<BulkSyncResponse> {
-		try {
-			if (typeof window !== 'undefined' && window.BloopAPI) {
-				// Get file metadata using Electron
-				const syncRequests = await window.BloopAPI.syncDirectoryFiles(directoryPath, folderId, userId)
-
-				// Send to backend API
-				const response = await fetch(`${this.baseUrl}/files/bulk-sync`, {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-					},
-					body: JSON.stringify({
-						files: syncRequests,
-						user_id: userId,
-					}),
-				})
-
-				if (!response.ok) {
-					throw new Error(`Failed to sync directory files: ${response.statusText}`)
-				}
-
-				return response.json()
-			} else {
-				throw new Error('Electron API not available')
-			}
-		} catch (error) {
-			console.error('Failed to sync directory files:', error)
-			throw error
-		}
-	}
-
-	// Handle directory changes using Electron IPC
-	async handleDirectoryChange(
-		event: string,
-		filePath: string,
-		userId: number = 1
-	): Promise<void> {
-		try {
-			if (typeof window !== 'undefined' && window.BloopAPI) {
-				if (event === 'add' || event === 'change') {
-					// Get file stats to check if it's a file
-					const stats = await window.BloopAPI.getFileStats(filePath)
-					if (stats) {
-						// Find the appropriate folder for this file
-						const folders = await this.getFolders(userId)
-						const fileName = filePath.split('/').pop() || filePath.split('\\').pop() || ''
-						const dirPath = filePath.substring(0, filePath.lastIndexOf('/')) || filePath.substring(0, filePath.lastIndexOf('\\'))
-
-						// Find matching folder by path
-						const folder = folders.find(f => {
-							return dirPath.startsWith(f.folder_path)
-						})
-
-						if (folder) {
-							await this.syncFile(filePath, fileName, folder.id, userId)
-						} else {
-							console.warn(`No matching folder found for file: ${filePath}`)
-						}
-					}
-				}
-				// Note: We don't handle 'unlink' events as we want to keep file records
-				// for undo functionality as mentioned in the technical design
-			} else {
-				throw new Error('Electron API not available')
-			}
-		} catch (error) {
-			console.error(`Failed to handle directory change for ${filePath}:`, error)
-		}
-	}
 }
 
 export const apiService = new ApiService()

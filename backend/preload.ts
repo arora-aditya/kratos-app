@@ -4,42 +4,33 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('BloopAPI', {
+	// Basic functionality
 	getDefaultWatchedDir: () => ipcRenderer.invoke('get-default-watched-dir'),
-	foo: 'bar',
 	ping: () => ipcRenderer.invoke('sample:ping'),
-	watchDirectory: (dirPath: string) =>
-		ipcRenderer.invoke('directory:watch', dirPath),
-	onDirectoryUpdate: (
-		callback: (data: { event: string; filePath: string }) => void
-	) => {
-		ipcRenderer.on(
-			'directory:update',
-			(_event: unknown, data: { event: string; filePath: string }) =>
-				callback(data)
+	selectDirectory: () => ipcRenderer.invoke('dialog:selectDirectory'),
+	watchDirectory: (dirPath: string) => ipcRenderer.invoke('directory:watch', dirPath),
+	
+	// File change event listeners
+	onFileChangesBatch: (callback: (data: { changes: Array<{ event: string; filePath: string }> }) => void) => {
+		ipcRenderer.on('file-changes-batch', (_event: unknown, data: { changes: Array<{ event: string; filePath: string }> }) => 
+			callback(data)
 		)
 	},
-	selectDirectory: () => ipcRenderer.invoke('dialog:selectDirectory'),
 	
-	// File sync methods
-	generateFileHash: (filePath: string) => 
-		ipcRenderer.invoke('file:generateHash', filePath),
-	getFileStats: (filePath: string) => 
-		ipcRenderer.invoke('file:getStats', filePath),
+	onDirectoryScanComplete: (callback: (data: { dirPath: string }) => void) => {
+		ipcRenderer.on('directory-scan-complete', (_event: unknown, data: { dirPath: string }) => 
+			callback(data)
+		)
+	},
+	
+	// File operations for sync
+	generateFileHash: (filePath: string) => ipcRenderer.invoke('file:generateHash', filePath),
+	getFileStats: (filePath: string) => ipcRenderer.invoke('file:getStats', filePath),
 	syncFile: (filePath: string, fileName: string, folderId: number, userId: number = 1) => 
 		ipcRenderer.invoke('file:sync', filePath, fileName, folderId, userId),
-	getDirectoryFiles: (directoryPath: string) => 
-		ipcRenderer.invoke('directory:getFiles', directoryPath),
-	bulkSyncFiles: (files: Array<{ filePath: string; fileName: string; folderId: number }>, userId: number = 1) => 
-		ipcRenderer.invoke('file:bulkSync', files, userId),
-	syncDirectoryFiles: (directoryPath: string, folderId: number, userId: number = 1) => 
-		ipcRenderer.invoke('directory:syncFiles', directoryPath, folderId, userId),
 	
-	// Generic sync-related functions
-	on: (channel: string, callback: (data: unknown) => void) => {
-		ipcRenderer.on(channel, (_event: unknown, data: unknown) => callback(data))
-	},
+	// Generic event handling
 	removeListener: (channel: string, callback: (data: unknown) => void) => {
 		ipcRenderer.removeListener(channel, callback)
 	},
-	invoke: (channel: string, data: unknown) => ipcRenderer.invoke(channel, data),
 })

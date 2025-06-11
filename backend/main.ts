@@ -15,12 +15,12 @@ const __dirname = dirname(__filename)
 const { autoUpdater } = electronUpdater
 let appWindow: BrowserWindow | null = null
 
-// Directory watcher event emitter
+// Directory watcher
 let watcher: FSWatcher | null = null
 
-// Track sync status
-let isSyncing = false
-const pendingSyncFiles = new Set<string>()
+// Track debouncing for file changes
+const pendingChanges = new Set<string>()
+const changeBuffer = new Map<string, { event: string; filePath: string }>()
 
 class AppUpdater {
 	constructor() {
@@ -62,8 +62,8 @@ const spawnAppWindow = async () => {
 	const PRELOAD_PATH = path.join(__dirname, 'preload.js')
 
 	appWindow = new BrowserWindow({
-		width: 400,
-		height: 300,
+		width: 800,
+		height: 600,
 		icon: getAssetPath('icon.png'),
 		show: false,
 		webPreferences: {
@@ -115,84 +115,76 @@ function storeSet(key: string, value: unknown) {
 
 /*
  * ======================================================================================
- *                                File System Helpers
+ *                                File Change Event Handling
  * ======================================================================================
  */
 
-// Generate file hash for deduplication
-function generateFileHash(filePath: string): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const hash = crypto.createHash('md5')
-		const stream = fs.createReadStream(filePath)
-		
-		stream.on('data', (data) => hash.update(data))
-		stream.on('end', () => resolve(hash.digest('hex')))
-		stream.on('error', reject)
+// Batch and dispatch file changes to UI
+const batchDispatchChanges = () => {
+	if (changeBuffer.size === 0) return
+	
+	const changes = Array.from(changeBuffer.values())
+	changeBuffer.clear()
+	
+	if (appWindow) {
+		appWindow.webContents.send('file-changes-batch', { changes })
+	}
+	console.log(`Dispatched ${changes.length} file changes`)
+}
+
+// Dispatch single file change
+const dispatchFileChange = (event: string, filePath: string) => {
+	// Avoid duplicate events for the same file
+	if (pendingChanges.has(filePath)) {
+		return
+	}
+
+	pendingChanges.add(filePath)
+	changeBuffer.set(filePath, { event, filePath })
+
+	// Remove from pending after debounce period
+	setTimeout(() => {
+		pendingChanges.delete(filePath)
+	}, 1000)
+}
+
+// Batch dispatch every 500ms
+setInterval(batchDispatchChanges, 500)
+
+/*
+ * ======================================================================================
+ *                                Directory Watching
+ * ======================================================================================
+ */
+
+const watchDirectory = async (dirPath: string) => {
+	if (watcher) {
+		await watcher.close()
+	}
+	
+	watcher = chokidar.watch(dirPath, {
+		ignored: (path, stats) => {
+			// Ignore hidden files and system files
+			return stats?.isFile() === true && path.startsWith('.')
+		},
+		persistent: true,
+		ignoreInitial: false,
+		depth: Infinity,
 	})
-}
-
-// Get file stats
-async function getFileStats(filePath: string) {
-	try {
-		const stats = fs.statSync(filePath)
-		return {
-			size: stats.size,
-			lastModified: stats.mtime.toISOString(),
-		}
-	} catch (error) {
-		throw new Error(`Failed to get file stats: ${error}`)
-	}
-}
-
-// Sync a single file
-async function syncFile(filePath: string, fileName: string, folderId: number, userId: number = 1) {
-	try {
-		const fileHash = await generateFileHash(filePath)
-		const stats = await getFileStats(filePath)
-		
-		return {
-			file_path: filePath,
-			file_name: fileName,
-			file_hash: fileHash,
-			folder_id: folderId,
-			user_id: userId,
-			file_size: stats.size,
-			last_modified: stats.lastModified,
-		}
-	} catch (error) {
-		throw new Error(`Failed to sync file ${filePath}: ${error}`)
-	}
-}
-
-// Get all files in a directory
-function getDirectoryFiles(directoryPath: string) {
-	try {
-		const files = fs.readdirSync(directoryPath, { withFileTypes: true })
-		return files
-			.filter(dirent => dirent.isFile())
-			.map(dirent => ({
-				filePath: path.join(directoryPath, dirent.name),
-				fileName: dirent.name,
-			}))
-	} catch (error) {
-		throw new Error(`Failed to read directory ${directoryPath}: ${error}`)
-	}
-}
-
-// Bulk sync multiple files
-async function bulkSyncFiles(files: Array<{ filePath: string; fileName: string; folderId: number }>, userId: number = 1) {
-	const syncRequests = []
 	
-	for (const file of files) {
-		try {
-			const syncData = await syncFile(file.filePath, file.fileName, file.folderId, userId)
-			syncRequests.push(syncData)
-		} catch (error) {
-			console.error(`Failed to process file ${file.filePath}:`, error)
+	watcher.on('all', (event: string, filePath: string) => {
+		dispatchFileChange(event, filePath)
+	})
+
+	// Send initial directory scan notification
+	setTimeout(() => {
+		if (appWindow) {
+			appWindow.webContents.send('directory-scan-complete', { dirPath })
 		}
-	}
+		console.log(`Directory scan completed for: ${dirPath}`)
+	}, 1000)
 	
-	return syncRequests
+	return `Watching ${dirPath}`
 }
 
 /*
@@ -214,113 +206,11 @@ ipcMain.handle('get-default-watched-dir', () => {
 	return null
 })
 
-// Helper to send updates to renderer
-const sendDirectoryUpdate = (event: string, filePath: string) => {
-	if (appWindow) {
-		appWindow.webContents.send('directory:update', { event, filePath })
-	}
-}
-
-// Helper to sync file changes with backend
-const syncFileWithBackend = async (event: string, filePath: string) => {
-	try {
-		// Avoid duplicate sync requests for the same file
-		if (pendingSyncFiles.has(filePath)) {
-			return
-		}
-
-		pendingSyncFiles.add(filePath)
-
-		// Send sync request to renderer process which has access to API service
-		if (appWindow) {
-			appWindow.webContents.send('sync:file-change', { event, filePath })
-		}
-
-		// Remove from pending after a delay
-		setTimeout(() => {
-			pendingSyncFiles.delete(filePath)
-		}, 5000)
-	} catch (error) {
-		console.error(`Failed to sync file change: ${error}`)
-	}
-}
-
-// Helper to perform initial directory sync
-const performInitialSync = async (dirPath: string) => {
-	try {
-		isSyncing = true
-
-		// Send initial sync request to renderer
-		if (appWindow) {
-			appWindow.webContents.send('sync:initial', { dirPath })
-		}
-
-		console.log(`Started initial sync for: ${dirPath}`)
-	} catch (error) {
-		console.error(`Failed to perform initial sync: ${error}`)
-	} finally {
-		isSyncing = false
-	}
-}
-
-const watchDirectory = async (dirPath: string) => {
-	if (watcher) {
-		await watcher.close()
-	}
-	watcher = chokidar.watch(dirPath, {
-		ignored: (path, stats) => {
-			// Explicitly return a boolean to satisfy type constraints
-			return stats?.isFile() === true && path.startsWith('.')
-		},
-		persistent: true,
-		ignoreInitial: false,
-		depth: Infinity,
-	})
-	watcher.on('all', (event: string, filePath: string) => {
-		sendDirectoryUpdate(event, filePath)
-
-		// Also sync changes with backend (with debouncing)
-		if (!isSyncing && (event === 'add' || event === 'change')) {
-			syncFileWithBackend(event, filePath)
-		}
-	})
-
-	// Perform initial sync after watcher is set up
-	setTimeout(() => {
-		performInitialSync(dirPath)
-	}, 1000) // Small delay to ensure watcher is fully initialized
-	return `Watching ${dirPath}`
-}
-
 // IPC handler to start watching a directory recursively
 ipcMain.handle('directory:watch', async (_event, dirPath: string) => {
 	const result = await watchDirectory(dirPath)
 	return result
 })
-
-// IPC handler for sync completion notifications
-ipcMain.handle(
-	'sync:completed',
-	async (
-		_event,
-		data: { type: string; success: boolean; details?: unknown }
-	) => {
-		console.log(
-			`Sync completed: ${data.type}, success: ${data.success}`,
-			data.details
-		)
-		return true
-	}
-)
-
-// IPC handler for sync error notifications
-ipcMain.handle(
-	'sync:error',
-	async (_event, data: { type: string; error: string; filePath?: string }) => {
-		console.error(`Sync error: ${data.type}`, data.error, data.filePath)
-		return true
-	}
-)
 
 // IPC handler to open a folder selection dialog
 ipcMain.handle('dialog:selectDirectory', async () => {
@@ -343,7 +233,8 @@ ipcMain.handle('dialog:selectDirectory', async () => {
 // Generate file hash
 ipcMain.handle('file:generateHash', async (_event, filePath: string) => {
 	try {
-		return await generateFileHash(filePath)
+		const fileBuffer = fs.readFileSync(filePath)
+		return crypto.createHash('md5').update(fileBuffer as any).digest('hex')
 	} catch (error) {
 		throw new Error(`Failed to generate hash for ${filePath}: ${error}`)
 	}
@@ -352,49 +243,36 @@ ipcMain.handle('file:generateHash', async (_event, filePath: string) => {
 // Get file stats
 ipcMain.handle('file:getStats', async (_event, filePath: string) => {
 	try {
-		return await getFileStats(filePath)
+		const stats = fs.statSync(filePath)
+		return {
+			size: stats.size,
+			lastModified: stats.mtime.toISOString(),
+		}
 	} catch (error) {
 		throw new Error(`Failed to get stats for ${filePath}: ${error}`)
 	}
 })
 
-// Sync single file
+// Sync single file - combine hash and stats
 ipcMain.handle('file:sync', async (_event, filePath: string, fileName: string, folderId: number, userId: number = 1) => {
 	try {
-		return await syncFile(filePath, fileName, folderId, userId)
+		// Generate hash
+		const fileBuffer = fs.readFileSync(filePath)
+		const fileHash = crypto.createHash('md5').update(fileBuffer as any).digest('hex')
+		
+		// Get stats
+		const stats = fs.statSync(filePath)
+		
+		return {
+			file_path: filePath,
+			file_name: fileName,
+			file_hash: fileHash,
+			folder_id: folderId,
+			user_id: userId,
+			file_size: stats.size,
+			last_modified: stats.mtime.toISOString(),
+		}
 	} catch (error) {
 		throw new Error(`Failed to sync file ${filePath}: ${error}`)
-	}
-})
-
-// Get directory files
-ipcMain.handle('directory:getFiles', async (_event, directoryPath: string) => {
-	try {
-		return getDirectoryFiles(directoryPath)
-	} catch (error) {
-		throw new Error(`Failed to get files from ${directoryPath}: ${error}`)
-	}
-})
-
-// Bulk sync files
-ipcMain.handle('file:bulkSync', async (_event, files: Array<{ filePath: string; fileName: string; folderId: number }>, userId: number = 1) => {
-	try {
-		return await bulkSyncFiles(files, userId)
-	} catch (error) {
-		throw new Error(`Failed to bulk sync files: ${error}`)
-	}
-})
-
-// Sync directory files
-ipcMain.handle('directory:syncFiles', async (_event, directoryPath: string, folderId: number, userId: number = 1) => {
-	try {
-		const files = getDirectoryFiles(directoryPath)
-		const filesWithFolderId = files.map(file => ({
-			...file,
-			folderId
-		}))
-		return await bulkSyncFiles(filesWithFolderId, userId)
-	} catch (error) {
-		throw new Error(`Failed to sync directory files: ${error}`)
 	}
 })

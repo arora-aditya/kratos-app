@@ -36,8 +36,6 @@ const config: StorybookConfig = {
 
 	docs: {},
 
-	staticDirs: [{ from: '../frontend/app/assets', to: '/' }],
-
 	typescript: {
 		reactDocgen: 'react-docgen-typescript',
 	},
