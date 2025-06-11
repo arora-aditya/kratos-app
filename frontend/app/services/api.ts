@@ -34,7 +34,12 @@ export interface FileSyncRequest {
 	last_modified: string
 }
 
-export type SyncAction = 'created' | 'updated' | 'exists' | 'content_updated' | 'error'
+export type SyncAction =
+	| 'created'
+	| 'updated'
+	| 'exists'
+	| 'content_updated'
+	| 'error'
 
 export interface SyncResult {
 	file_path: string
