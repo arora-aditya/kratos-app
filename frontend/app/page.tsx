@@ -1,6 +1,5 @@
 'use client'
 
-import styles from './page.module.css'
 import { useEffect, useState } from 'react'
 import FileTree from './components/FileTree'
 import { syncCoordinator } from './services/sync-coordinator'
@@ -57,38 +56,22 @@ export default function Home() {
 	}
 
 	return (
-		<div className={styles.wrapper}>
-			<main className={styles.main}>
-				<div style={{ margin: '24px 0', width: '100%' }}>
+		<div className="absolute top-0 left-0 m-0 w-full h-full flex flex-col items-center bg-background">
+			<main className="h-auto w-[700px] my-auto p-0 rounded-round flex flex-col items-center font-code text-foreground">
+				<div className="my-6 w-full">
 					<button
 						onClick={handleSelectDirectory}
-						style={{
-							padding: '12px 24px',
-							borderRadius: '6px',
-							background: '#8be9fd',
-							color: '#222',
-							border: 'none',
-							marginRight: '16px',
-							cursor: 'pointer',
-							fontSize: '14px',
-							fontWeight: 'bold',
-						}}
+						className="px-6 py-3 rounded-md bg-cyan text-black border-none mr-4 cursor-pointer text-sm font-bold"
 					>
 						Select Directory
 					</button>
 					{watching && dirPath && (
-						<span style={{ color: '#50fa7b', fontSize: '14px' }}>
+						<span className="text-green text-sm">
 							Watching: {dirPath}
 						</span>
 					)}
 					{status && (
-						<div
-							style={{
-								color: '#ff79c6',
-								marginTop: '8px',
-								fontSize: '12px',
-							}}
-						>
+						<div className="text-pink mt-2 text-xs">
 							Status: {status}
 						</div>
 					)}

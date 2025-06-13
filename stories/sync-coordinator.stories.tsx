@@ -74,29 +74,16 @@ const SyncCoordinatorDemo: React.FC = () => {
   };
 
   return (
-    <div style={{ 
-      fontFamily: 'monospace', 
-      background: '#1a1a1a', 
-      color: '#fff', 
-      padding: '20px',
-      minHeight: '600px'
-    }}>
-      <h2 style={{ color: '#8be9fd', marginBottom: '20px' }}>
+    <div className="font-mono bg-gray-900 text-white p-5 min-h-[600px]">
+      <h2 className="text-cyan mb-5">
         SyncCoordinator Demo
       </h2>
       
-      <div style={{ marginBottom: '20px' }}>
-        <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+      <div className="mb-5">
+        <div className="flex gap-3 mb-4">
           <button
             onClick={handleBatchFileChanges}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '4px',
-              background: '#50fa7b',
-              color: '#222',
-              border: 'none',
-              cursor: 'pointer'
-            }}
+            className="px-4 py-2 rounded bg-green text-black border-none cursor-pointer"
           >
             Simulate Batch File Changes
           </button>
@@ -104,62 +91,41 @@ const SyncCoordinatorDemo: React.FC = () => {
           <button
             onClick={handleInitialSync}
             disabled={isInitialSyncRunning}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '4px',
-              background: isInitialSyncRunning ? '#666' : '#ff79c6',
-              color: '#222',
-              border: 'none',
-              cursor: isInitialSyncRunning ? 'not-allowed' : 'pointer'
-            }}
+            className={`px-4 py-2 rounded border-none text-black ${
+              isInitialSyncRunning 
+                ? 'bg-gray-600 cursor-not-allowed' 
+                : 'bg-pink cursor-pointer'
+            }`}
           >
             {isInitialSyncRunning ? 'Initial Sync Running...' : 'Trigger Initial Sync'}
           </button>
           
           <button
             onClick={clearLogs}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '4px',
-              background: '#444',
-              color: '#fff',
-              border: 'none',
-              cursor: 'pointer'
-            }}
+            className="px-4 py-2 rounded bg-gray-600 text-white border-none cursor-pointer"
           >
             Clear Logs
           </button>
         </div>
         
-        <div style={{ 
-          display: 'flex', 
-          gap: '20px', 
-          fontSize: '12px',
-          marginBottom: '16px'
-        }}>
-          <div style={{ color: '#8be9fd' }}>
-            Queue Size: <span style={{ color: '#fff' }}>{queueSize}</span>
+        <div className="flex gap-5 text-xs mb-4">
+          <div className="text-cyan">
+            Queue Size: <span className="text-white">{queueSize}</span>
           </div>
-          <div style={{ color: '#ff79c6' }}>
-            Initial Sync: <span style={{ color: '#fff' }}>
+          <div className="text-pink">
+            Initial Sync: <span className="text-white">
               {isInitialSyncRunning ? 'Running' : 'Idle'}
             </span>
           </div>
         </div>
       </div>
 
-      <div style={{
-        background: '#222',
-        borderRadius: '8px',
-        padding: '16px',
-        maxHeight: '400px',
-        overflowY: 'auto'
-      }}>
-        <h3 style={{ color: '#8be9fd', marginBottom: '12px' }}>
+      <div className="bg-gray-800 rounded-lg p-4 max-h-96 overflow-y-auto">
+        <h3 className="text-cyan mb-3">
           Sync Activity Logs
         </h3>
         {logs.length === 0 ? (
-          <div style={{ color: '#888', fontStyle: 'italic' }}>
+          <div className="text-gray-500 italic">
             No activity yet. Click buttons above to simulate sync operations.
           </div>
         ) : (
@@ -167,17 +133,12 @@ const SyncCoordinatorDemo: React.FC = () => {
             {logs.map((log, index) => (
               <div
                 key={index}
-                style={{
-                  fontSize: '11px',
-                  marginBottom: '4px',
-                  padding: '4px 8px',
-                  background: '#333',
-                  borderRadius: '3px',
-                  color: log.includes('✨') ? '#50fa7b' : 
-                        log.includes('📁') ? '#ff79c6' : 
-                        log.includes('📝') ? '#8be9fd' : 
-                        log.includes('✓') ? '#50fa7b' : '#fff'
-                }}
+                className={`text-xs mb-1 py-1 px-2 bg-gray-700 rounded-sm ${
+                  log.includes('✨') ? 'text-green' : 
+                  log.includes('📁') ? 'text-pink' : 
+                  log.includes('📝') ? 'text-cyan' : 
+                  log.includes('✓') ? 'text-green' : 'text-white'
+                }`}
               >
                 {log}
               </div>
