@@ -66,14 +66,10 @@ export default function Home() {
 						Select Directory
 					</button>
 					{watching && dirPath && (
-						<span className="text-green text-sm">
-							Watching: {dirPath}
-						</span>
+						<span className="text-green text-sm">Watching: {dirPath}</span>
 					)}
 					{status && (
-						<div className="text-pink mt-2 text-xs">
-							Status: {status}
-						</div>
+						<div className="text-pink mt-2 text-xs">Status: {status}</div>
 					)}
 				</div>
 
