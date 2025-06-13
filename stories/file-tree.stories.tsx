@@ -252,31 +252,16 @@ export const Interactive: Story = {
 
     return (
       <div>
-        <div style={{ 
-          marginBottom: '16px', 
-          padding: '12px', 
-          background: '#333', 
-          borderRadius: '6px',
-          color: '#fff'
-        }}>
-          <p style={{ margin: '0 0 8px 0', fontSize: '14px' }}>
+        <div className="mb-4 p-3 bg-gray-700 rounded-md text-white">
+          <p className="m-0 mb-2 text-sm">
             Interactive Demo: Click refresh button in FileTree to see dynamic content
           </p>
-          <p style={{ margin: 0, fontSize: '12px', color: '#888' }}>
+          <p className="m-0 text-xs text-gray-500">
             Refresh count: {refreshCount}
           </p>
           <button 
             onClick={() => setRefreshCount(prev => prev + 1)}
-            style={{
-              marginTop: '8px',
-              padding: '4px 8px',
-              background: '#50fa7b',
-              color: '#222',
-              border: 'none',
-              borderRadius: '4px',
-              fontSize: '12px',
-              cursor: 'pointer'
-            }}
+            className="mt-2 px-2 py-1 bg-green text-black border-none rounded text-xs cursor-pointer"
           >
             Force Update Story
           </button>

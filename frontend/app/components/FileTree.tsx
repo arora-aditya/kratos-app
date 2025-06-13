@@ -47,61 +47,26 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 
 	if (!watchedDir) {
 		return (
-			<div
-				style={{
-					color: '#888',
-					textAlign: 'center',
-					padding: '40px 20px',
-					background: '#222',
-					borderRadius: '8px',
-					margin: '20px 0',
-				}}
-			>
+			<div className="text-gray-500 text-center py-10 px-5 bg-gray-800 rounded-lg my-5">
 				No directory selected
 			</div>
 		)
 	}
 
 	return (
-		<div
-			style={{
-				background: '#222',
-				borderRadius: '8px',
-				padding: '16px',
-				margin: '20px 0',
-				maxHeight: '600px',
-				overflowY: 'auto',
-			}}
-		>
-			<div
-				style={{
-					display: 'flex',
-					justifyContent: 'space-between',
-					alignItems: 'center',
-					marginBottom: '16px',
-					borderBottom: '1px solid #444',
-					paddingBottom: '12px',
-				}}
-			>
-				<h3 style={{ color: '#8be9fd', margin: 0 }}>📁 {watchedDir}</h3>
+		<div className="bg-gray-800 rounded-lg p-4 my-5 max-h-[600px] overflow-y-auto">
+			<div className="flex justify-between items-center mb-4 border-b border-gray-600 pb-3">
+				<h3 className="text-cyan m-0">📁 {watchedDir}</h3>
 				<button
 					onClick={syncData}
-					style={{
-						padding: '6px 12px',
-						borderRadius: '4px',
-						background: '#50fa7b',
-						color: '#222',
-						border: 'none',
-						fontSize: '12px',
-						cursor: 'pointer',
-					}}
+					className="px-3 py-1.5 rounded bg-green text-black border-none text-xs cursor-pointer"
 				>
 					Refresh
 				</button>
 			</div>
 
 			{folders.length === 0 ? (
-				<div style={{ color: '#888', textAlign: 'center', padding: '20px' }}>
+				<div className="text-gray-500 text-center py-5">
 					No folders found in backend
 				</div>
 			) : (
@@ -111,76 +76,36 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 						const isExpanded = expandedFolders.has(folder.id)
 
 						return (
-							<div key={folder.id} style={{ marginBottom: '8px' }}>
+							<div key={folder.id} className="mb-2">
 								<div
 									onClick={() => toggleFolder(folder.id)}
-									style={{
-										display: 'flex',
-										alignItems: 'center',
-										padding: '8px 12px',
-										background: '#333',
-										borderRadius: '4px',
-										cursor: 'pointer',
-										color: '#fff',
-										fontSize: '14px',
-									}}
+									className="flex items-center py-2 px-3 bg-gray-700 rounded cursor-pointer text-white text-sm"
 								>
-									<span style={{ marginRight: '8px', fontSize: '12px' }}>
+									<span className="mr-2 text-xs">
 										{isExpanded ? '📂' : '📁'}
 									</span>
-									<span style={{ flex: 1 }}>{folder.folder_name}</span>
-									<span
-										style={{
-											color: '#8be9fd',
-											fontSize: '12px',
-											marginLeft: '8px',
-										}}
-									>
+									<span className="flex-1">{folder.folder_name}</span>
+									<span className="text-cyan text-xs ml-2">
 										{folderFiles.length} files
 									</span>
 								</div>
 
 								{isExpanded && folderFiles.length > 0 && (
-									<div
-										style={{
-											marginLeft: '20px',
-											marginTop: '4px',
-											borderLeft: '2px solid #444',
-											paddingLeft: '12px',
-										}}
-									>
+									<div className="ml-5 mt-1 border-l-2 border-gray-600 pl-3">
 										{folderFiles.map(file => (
 											<div
 												key={file.id}
-												style={{
-													padding: '6px 8px',
-													background: '#2a2a2a',
-													borderRadius: '3px',
-													marginBottom: '2px',
-													fontSize: '12px',
-												}}
+												className="p-2 bg-gray-900 rounded-sm mb-0.5 text-xs"
 											>
-												<div
-													style={{
-														color: '#fff',
-														fontWeight: 'bold',
-														marginBottom: '2px',
-													}}
-												>
+												<div className="text-white font-bold mb-0.5">
 													📄 {file.file_name}
 												</div>
 												{file.file_summary && (
-													<div
-														style={{
-															color: '#ccc',
-															fontSize: '11px',
-															marginBottom: '2px',
-														}}
-													>
+													<div className="text-gray-300 text-[11px] mb-0.5">
 														{file.file_summary}
 													</div>
 												)}
-												<div style={{ color: '#888', fontSize: '10px' }}>
+												<div className="text-gray-500 text-[10px]">
 													{file.directory}
 												</div>
 											</div>
