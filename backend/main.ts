@@ -166,10 +166,13 @@ const watchDirectory = async (dirPath: string) => {
 	const appDir = path.resolve(__dirname, '../..')
 	const resolvedPath = path.resolve(dirPath)
 	if (resolvedPath === appDir || appDir.startsWith(resolvedPath + path.sep)) {
-		console.warn(`Warning: Cannot watch the application directory or its parent directories. Path: ${dirPath}`)
+		console.warn(
+			`Warning: Cannot watch the application directory or its parent directories. Path: ${dirPath}`
+		)
 		if (appWindow) {
-			appWindow.webContents.send('watch-error', { 
-				error: 'Cannot watch the application directory or its parent directories' 
+			appWindow.webContents.send('watch-error', {
+				error:
+					'Cannot watch the application directory or its parent directories',
 			})
 		}
 		return 'Error: Cannot watch application directory'
@@ -178,25 +181,25 @@ const watchDirectory = async (dirPath: string) => {
 	watcher = chokidar.watch(dirPath, {
 		ignored: [
 			// Ignore hidden files and directories
-			/(^|[\/\\])\../,
+			/(^|[/\\])\../,
 			// Ignore node_modules
 			/node_modules/,
 			// Ignore build directories
-			/(^|[\/\\])(build|dist|\.next|out)\//,
+			/(^|[/\\])(build|dist|\.next|out)\//,
 			// Ignore log files
 			/\.log$/,
 			// Ignore git directory
 			/\.git/,
 			// Ignore cache directories
-			/(^|[\/\\])(\.cache|\.parcel-cache|\.yarn)\//,
+			/(^|[/\\])(\.cache|\.parcel-cache|\.yarn)\//,
 			// Ignore TypeScript build info
 			/\.tsbuildinfo$/,
 			// Ignore coverage directories
-			/(^|[\/\\])coverage\//,
+			/(^|[/\\])coverage\//,
 			// Ignore temporary files
 			/\.(tmp|temp)$/,
 			// Ignore OS-specific files
-			/(^|[\/\\])(Thumbs\.db|\.DS_Store)$/i
+			/(^|[/\\])(Thumbs\.db|\.DS_Store)$/i,
 		],
 		persistent: true,
 		ignoreInitial: false,
