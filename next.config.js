@@ -2,7 +2,7 @@
 const nextConfig = {
 	output: 'export',
 	trailingSlash: true,
-	distDir: 'build',
+	distDir: process.env.NODE_ENV === 'production' ? 'build' : '.next',
 	assetPrefix: process.env.NODE_ENV === 'production' ? '.' : undefined,
 	images: {
 		unoptimized: true,
