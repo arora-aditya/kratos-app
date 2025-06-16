@@ -9,6 +9,7 @@ import crypto from 'crypto'
 import path from 'node:path'
 import { dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { fileOperations } from './file-operations'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -325,3 +326,61 @@ ipcMain.handle(
 		}
 	}
 )
+
+/*
+ * ======================================================================================
+ *                                File Move IPC Handlers
+ * ======================================================================================
+ */
+
+// Move a single file
+ipcMain.handle(
+	'file:move',
+	async (
+		_event,
+		sourceFilePath: string,
+		destinationFolderPath: string,
+		fileName: string
+	) => {
+		try {
+			const result = await fileOperations.moveFile({
+				sourceFilePath,
+				destinationFolderPath,
+				fileName,
+			})
+			return result
+		} catch (error) {
+			throw new Error(`Failed to move file: ${error}`)
+		}
+	}
+)
+
+// Move multiple files
+ipcMain.handle(
+	'file:moveMultiple',
+	async (
+		_event,
+		operations: Array<{
+			sourceFilePath: string
+			destinationFolderPath: string
+			fileName: string
+		}>
+	) => {
+		try {
+			const result = await fileOperations.moveFiles(operations)
+			return result
+		} catch (error) {
+			throw new Error(`Failed to move files: ${error}`)
+		}
+	}
+)
+
+// Create directory
+ipcMain.handle('directory:create', async (_event, dirPath: string) => {
+	try {
+		const success = await fileOperations.ensureDirectory(dirPath)
+		return { success, path: dirPath }
+	} catch (error) {
+		throw new Error(`Failed to create directory: ${error}`)
+	}
+})

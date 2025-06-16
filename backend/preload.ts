@@ -45,6 +45,28 @@ contextBridge.exposeInMainWorld('BloopAPI', {
 		userId: number = 1
 	) => ipcRenderer.invoke('file:sync', filePath, fileName, folderId, userId),
 
+	// File move operations
+	moveFile: (
+		sourceFilePath: string,
+		destinationFolderPath: string,
+		fileName: string
+	) =>
+		ipcRenderer.invoke(
+			'file:move',
+			sourceFilePath,
+			destinationFolderPath,
+			fileName
+		),
+	moveFiles: (
+		operations: Array<{
+			sourceFilePath: string
+			destinationFolderPath: string
+			fileName: string
+		}>
+	) => ipcRenderer.invoke('file:moveMultiple', operations),
+	createDirectory: (dirPath: string) =>
+		ipcRenderer.invoke('directory:create', dirPath),
+
 	// Generic event handling
 	removeListener: (channel: string, callback: (data: unknown) => void) => {
 		ipcRenderer.removeListener(channel, callback)

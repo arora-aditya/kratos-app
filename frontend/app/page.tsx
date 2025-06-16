@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react'
 import FileTree from './components/FileTree'
+import FolderMoveSuggestions from './components/FolderMoveSuggestions'
 import { syncCoordinator } from './services/sync-coordinator'
+import { apiService, FileData } from './services/api'
 
 export default function Home() {
 	const [dirPath, setDirPath] = useState<string | null>(null)
 	const [watching, setWatching] = useState(false)
 	const [status, setStatus] = useState('')
+	const [files, setFiles] = useState<FileData[]>([])
+	const [refreshTrigger, setRefreshTrigger] = useState(0)
 
 	useEffect(() => {
 		if (!window.BloopAPI) return
@@ -36,9 +40,26 @@ export default function Home() {
 				setDirPath(savedDirPath)
 				setWatching(true)
 				setStatus('Watching directory...')
+				loadFiles()
 			}
 		})
 	}, [])
+
+	// Load files when directory changes or refresh is triggered
+	useEffect(() => {
+		if (dirPath && watching) {
+			loadFiles()
+		}
+	}, [dirPath, watching, refreshTrigger])
+
+	const loadFiles = async () => {
+		try {
+			const fileList = await apiService.getFiles(1)
+			setFiles(fileList)
+		} catch (error) {
+			console.error('Failed to load files:', error)
+		}
+	}
 
 	const handleSelectDirectory = async () => {
 		setStatus('Selecting directory...')
@@ -49,32 +70,61 @@ export default function Home() {
 				const msg = await window.BloopAPI.watchDirectory(selected)
 				setWatching(true)
 				setStatus(msg)
+				loadFiles()
 			} catch (e) {
 				setStatus('Failed to watch directory')
 			}
 		}
 	}
 
+	const handleSuggestionAccepted = () => {
+		// Refresh files after a suggestion is accepted
+		setRefreshTrigger(prev => prev + 1)
+	}
+
 	return (
-		<div className="absolute top-0 left-0 m-0 w-full h-full flex flex-col items-center bg-background">
-			<main className="h-auto w-[700px] my-auto p-0 rounded-round flex flex-col items-center font-code text-foreground">
-				<div className="my-6 w-full">
-					<button
-						onClick={handleSelectDirectory}
-						className="px-6 py-3 rounded-md bg-cyan text-black border-none mr-4 cursor-pointer text-sm font-bold"
-					>
-						Select Directory
-					</button>
-					{watching && dirPath && (
-						<span className="text-green text-sm">Watching: {dirPath}</span>
-					)}
-					{status && (
-						<div className="text-pink mt-2 text-xs">Status: {status}</div>
+		<div className="absolute top-0 left-0 m-0 w-full h-full flex flex-col bg-background">
+			{/* Header */}
+			<div className="flex justify-center py-6">
+				<div className="w-full max-w-6xl px-4">
+					<div className="flex items-center justify-between">
+						<div>
+							<button
+								onClick={handleSelectDirectory}
+								className="px-6 py-3 rounded-md bg-cyan text-black border-none mr-4 cursor-pointer text-sm font-bold"
+							>
+								Select Directory
+							</button>
+							{watching && dirPath && (
+								<span className="text-green text-sm">Watching: {dirPath}</span>
+							)}
+						</div>
+						{status && (
+							<div className="text-pink text-xs">Status: {status}</div>
+						)}
+					</div>
+				</div>
+			</div>
+
+			{/* Main Content */}
+			<div className="flex-1 flex justify-center px-4 pb-6">
+				<div className="w-full max-w-6xl flex gap-6">
+					{/* File Tree */}
+					<div className="flex-1">
+						<FileTree watchedDir={dirPath} />
+					</div>
+
+					{/* Suggestions Panel */}
+					{watching && files.length > 0 && (
+						<div className="flex-shrink-0">
+							<FolderMoveSuggestions
+								files={files}
+								onSuggestionAccepted={handleSuggestionAccepted}
+							/>
+						</div>
 					)}
 				</div>
-
-				<FileTree watchedDir={dirPath} />
-			</main>
+			</div>
 		</div>
 	)
 }

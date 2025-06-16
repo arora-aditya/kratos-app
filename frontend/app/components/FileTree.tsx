@@ -92,24 +92,45 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 
 								{isExpanded && folderFiles.length > 0 && (
 									<div className="ml-5 mt-1 border-l-2 border-gray-600 pl-3">
-										{folderFiles.map(file => (
-											<div
-												key={file.id}
-												className="p-2 bg-gray-900 rounded-sm mb-0.5 text-xs"
-											>
-												<div className="text-white font-bold mb-0.5">
-													📄 {file.file_name}
-												</div>
-												{file.file_summary && (
-													<div className="text-gray-300 text-[11px] mb-0.5">
-														{file.file_summary}
+										{folderFiles.map(file => {
+											const hasSuggestion =
+												file.directory && file.directory.trim() !== ''
+											return (
+												<div
+													key={file.id}
+													className={`p-2 rounded-sm mb-0.5 text-xs ${
+														hasSuggestion
+															? 'bg-yellow/10 border border-yellow/30'
+															: 'bg-gray-900'
+													}`}
+												>
+													<div className="text-white font-bold mb-0.5 flex items-center gap-2">
+														📄 {file.file_name}
+														{hasSuggestion && (
+															<span
+																className="text-yellow text-[10px] bg-yellow/20 px-1 py-0.5 rounded"
+																title={`Suggested: ${file.directory}`}
+															>
+																💡
+															</span>
+														)}
 													</div>
-												)}
-												<div className="text-gray-500 text-[10px]">
-													{file.directory}
+													{file.file_summary && (
+														<div className="text-gray-300 text-[11px] mb-0.5">
+															{file.file_summary}
+														</div>
+													)}
+													{hasSuggestion && (
+														<div className="text-yellow text-[10px] mb-0.5">
+															Suggested: {file.directory}
+														</div>
+													)}
+													<div className="text-gray-500 text-[10px]">
+														Current: {file.directory || 'No folder'}
+													</div>
 												</div>
-											</div>
-										))}
+											)
+										})}
 									</div>
 								)}
 							</div>

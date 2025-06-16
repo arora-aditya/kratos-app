@@ -39,6 +39,42 @@ export interface IBloopAPI {
 		last_modified: string
 	}>
 
+	// File move operations
+	moveFile: (
+		sourceFilePath: string,
+		destinationFolderPath: string,
+		fileName: string
+	) => Promise<{
+		success: boolean
+		error?: string
+		originalPath: string
+		newPath: string
+	}>
+	moveFiles: (
+		operations: Array<{
+			sourceFilePath: string
+			destinationFolderPath: string
+			fileName: string
+		}>
+	) => Promise<{
+		successful: Array<{
+			success: boolean
+			originalPath: string
+			newPath: string
+		}>
+		failed: Array<{
+			success: boolean
+			error?: string
+			originalPath: string
+			newPath: string
+		}>
+		totalFiles: number
+	}>
+	createDirectory: (dirPath: string) => Promise<{
+		success: boolean
+		path: string
+	}>
+
 	// Generic event handling
 	removeListener: (channel: string, callback: (data: unknown) => void) => void
 }

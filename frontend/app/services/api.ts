@@ -56,6 +56,28 @@ export interface BulkSyncResponse {
 	results: SyncResult[]
 }
 
+export interface FolderMoveSuggestion {
+	id: string
+	suggestedDirectory: string
+	files: FileData[]
+	reason: string
+	status: 'pending' | 'accepted' | 'declined'
+	createdAt: string
+}
+
+export interface SuggestionResponse {
+	suggestionId: string
+	action: 'accept' | 'decline' | 'edit'
+	customDestination?: string
+}
+
+export interface MoveFilesRequest {
+	files: Array<{
+		fileId: number
+		newFolderId: number
+	}>
+}
+
 class ApiService {
 	private baseUrl: string
 
@@ -319,6 +341,69 @@ class ApiService {
 				action: 'error',
 				status: 'error',
 				error: error instanceof Error ? error.message : 'Unknown error',
+			}
+		}
+	}
+
+	// Generate folder move suggestions based on current files
+	generateFolderMoveSuggestions(files: FileData[]): FolderMoveSuggestion[] {
+		const suggestionMap = new Map<string, FileData[]>()
+
+		// Group files by their suggested directory
+		files.forEach(file => {
+			if (file.directory) {
+				if (!suggestionMap.has(file.directory)) {
+					suggestionMap.set(file.directory, [])
+				}
+				suggestionMap.get(file.directory)!.push(file)
+			}
+		})
+
+		// Convert to suggestions
+		const suggestions: FolderMoveSuggestion[] = []
+		let index = 0
+
+		for (const [directory, dirFiles] of Array.from(suggestionMap.entries())) {
+			if (dirFiles.length > 0) {
+				suggestions.push({
+					id: `suggestion-${index++}-${Date.now()}`,
+					suggestedDirectory: directory,
+					files: dirFiles,
+					reason: `Organize ${dirFiles.length} files into ${directory}`,
+					status: 'pending',
+					createdAt: new Date().toISOString(),
+				})
+			}
+		}
+
+		return suggestions
+	}
+
+	// Move files to new folders
+	async moveFiles(moveRequest: MoveFilesRequest): Promise<{
+		success: boolean
+		movedFiles: number
+		errors: string[]
+	}> {
+		try {
+			const response = await fetch(`${this.baseUrl}/files/move`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify(moveRequest),
+			})
+
+			if (!response.ok) {
+				throw new Error(`Failed to move files: ${response.statusText}`)
+			}
+
+			return response.json()
+		} catch (error) {
+			return {
+				success: false,
+				movedFiles: 0,
+				errors: [error instanceof Error ? error.message : 'Unknown error'],
 			}
 		}
 	}
