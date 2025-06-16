@@ -1,13 +1,39 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import FileTree from './components/FileTree'
+import SearchBar from './components/SearchBar'
 import { syncCoordinator } from './services/sync-coordinator'
+import { useSearch } from './hooks/useSearch'
+import { apiService } from './services/api'
 
 export default function Home() {
 	const [dirPath, setDirPath] = useState<string | null>(null)
 	const [watching, setWatching] = useState(false)
 	const [status, setStatus] = useState('')
+
+	const {
+		searchQuery,
+		searchResults,
+		isSearching,
+		hasSearchQuery,
+		performSearch,
+		clearSearch,
+		initializeSearch,
+	} = useSearch()
+
+	// Helper function to handle search initialization with error handling
+	const handleSearchInitialization = useCallback(
+		async (context: string) => {
+			try {
+				const files = await apiService.getFiles(1)
+				initializeSearch(files)
+			} catch (error) {
+				console.error(`Failed to initialize search (${context}):`, error)
+			}
+		},
+		[initializeSearch]
+	)
 
 	useEffect(() => {
 		if (!window.BloopAPI) return
@@ -23,11 +49,14 @@ export default function Home() {
 			syncCoordinator.handleFileChangesBatch(data.changes)
 		})
 
-		window.BloopAPI.onDirectoryScanComplete(data => {
+		window.BloopAPI.onDirectoryScanComplete(async data => {
 			console.log('Directory scan completed:', data.dirPath)
 			setStatus('Directory scan completed')
 			// Trigger initial sync with backend
 			syncCoordinator.handleInitialSync(data.dirPath)
+
+			// Initialize search with file data
+			await handleSearchInitialization('directory scan complete')
 		})
 
 		// Check for default watched directory
@@ -36,9 +65,12 @@ export default function Home() {
 				setDirPath(savedDirPath)
 				setWatching(true)
 				setStatus('Watching directory...')
+
+				// Initialize search for existing directory
+				await handleSearchInitialization('default watched directory')
 			}
 		})
-	}, [])
+	}, [handleSearchInitialization])
 
 	const handleSelectDirectory = async () => {
 		setStatus('Selecting directory...')
@@ -49,6 +81,11 @@ export default function Home() {
 				const msg = await window.BloopAPI.watchDirectory(selected)
 				setWatching(true)
 				setStatus(msg)
+
+				// Initialize search after directory selection
+				setTimeout(async () => {
+					await handleSearchInitialization('directory selection')
+				}, 1000)
 			} catch (e) {
 				setStatus('Failed to watch directory')
 			}
@@ -73,7 +110,38 @@ export default function Home() {
 					)}
 				</div>
 
-				<FileTree watchedDir={dirPath} />
+				{watching && dirPath && (
+					<div className="w-full mb-4">
+						<SearchBar
+							onSearch={performSearch}
+							placeholder="Search files by name or summary..."
+						/>
+						{hasSearchQuery && (
+							<div className="flex items-center justify-between text-xs text-gray-400 mt-2">
+								<span>
+									{isSearching
+										? 'Searching...'
+										: `${searchResults.length} results found`}
+								</span>
+								{hasSearchQuery && (
+									<button
+										onClick={clearSearch}
+										className="text-cyan hover:text-white transition-colors"
+									>
+										Clear search
+									</button>
+								)}
+							</div>
+						)}
+					</div>
+				)}
+
+				<FileTree
+					watchedDir={dirPath}
+					searchResults={searchResults}
+					isSearchMode={hasSearchQuery}
+					searchQuery={searchQuery}
+				/>
 			</main>
 		</div>
 	)
