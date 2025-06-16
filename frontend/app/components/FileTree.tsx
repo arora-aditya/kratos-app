@@ -2,12 +2,21 @@
 
 import { useState, useEffect } from 'react'
 import { apiService, FileData, FolderData } from '../services/api'
+import { SearchResult } from '../services/bm25-search'
 
 interface FileTreeProps {
 	watchedDir: string | null
+	searchResults?: SearchResult[]
+	isSearchMode?: boolean
+	searchQuery?: string
 }
 
-export default function FileTree({ watchedDir }: FileTreeProps) {
+export default function FileTree({
+	watchedDir,
+	searchResults = [],
+	isSearchMode = false,
+	searchQuery = '',
+}: FileTreeProps) {
 	const [files, setFiles] = useState<FileData[]>([])
 	const [folders, setFolders] = useState<FolderData[]>([])
 	const [expandedFolders, setExpandedFolders] = useState<Set<number>>(new Set())
@@ -49,6 +58,69 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 		return (
 			<div className="text-gray-500 text-center py-10 px-5 bg-gray-800 rounded-lg my-5">
 				No directory selected
+			</div>
+		)
+	}
+
+	if (isSearchMode) {
+		return (
+			<div className="bg-gray-800 rounded-lg p-4 my-5 max-h-[600px] overflow-y-auto">
+				<div className="flex justify-between items-center mb-4 border-b border-gray-600 pb-3">
+					<h3 className="text-cyan m-0">🔍 Search Results</h3>
+					<span className="text-gray-400 text-xs">
+						{searchResults.length} results found
+					</span>
+				</div>
+
+				{searchResults.length === 0 ? (
+					<div className="text-gray-500 text-center py-5">
+						{searchQuery
+							? 'No files match your search'
+							: 'Enter a search query to find files'}
+					</div>
+				) : (
+					<div className="space-y-2">
+						{searchResults.map(result => (
+							<div
+								key={result.file.id}
+								className="p-3 bg-gray-900 rounded-lg border border-gray-700"
+							>
+								<div className="flex items-start justify-between mb-2">
+									<div className="text-white font-bold text-sm flex items-center">
+										📄 {result.file.file_name}
+										<span className="ml-2 px-2 py-0.5 bg-cyan text-black text-[10px] rounded">
+											Score: {result.score.toFixed(2)}
+										</span>
+									</div>
+									<div className="flex gap-1">
+										{result.matchedFields.map(field => (
+											<span
+												key={field}
+												className="px-1.5 py-0.5 bg-green text-black text-[9px] rounded"
+											>
+												{field === 'fileName' ? 'Name' : 'Summary'}
+											</span>
+										))}
+									</div>
+								</div>
+
+								{result.highlightedSummary && (
+									<div
+										className="text-gray-300 text-[11px] mb-2 leading-relaxed"
+										dangerouslySetInnerHTML={{
+											__html: result.highlightedSummary,
+										}}
+									/>
+								)}
+
+								<div className="text-gray-500 text-[10px] flex items-center justify-between">
+									<span>{result.file.directory}</span>
+									<span>Folder ID: {result.file.folder_id}</span>
+								</div>
+							</div>
+						))}
+					</div>
+				)}
 			</div>
 		)
 	}
