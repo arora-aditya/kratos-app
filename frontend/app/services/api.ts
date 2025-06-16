@@ -345,13 +345,14 @@ class ApiService {
 		}
 	}
 
-	// Generate folder move suggestions based on current files
+	// Generate folder move suggestions based on files with directory suggestions from backend
 	generateFolderMoveSuggestions(files: FileData[]): FolderMoveSuggestion[] {
 		const suggestionMap = new Map<string, FileData[]>()
 
-		// Group files by their suggested directory
+		// Group files by their suggested directory (file.directory is the suggested directory from backend)
 		files.forEach(file => {
-			if (file.directory) {
+			// Only include files that have a suggested directory from the backend
+			if (file.directory && file.directory.trim() !== '') {
 				if (!suggestionMap.has(file.directory)) {
 					suggestionMap.set(file.directory, [])
 				}
@@ -359,17 +360,27 @@ class ApiService {
 			}
 		})
 
-		// Convert to suggestions
+		// Convert to suggestions - only create suggestions for directories with files
 		const suggestions: FolderMoveSuggestion[] = []
 		let index = 0
 
 		for (const [directory, dirFiles] of Array.from(suggestionMap.entries())) {
 			if (dirFiles.length > 0) {
+				// Determine file types for better reason text
+				const fileTypes = dirFiles
+					.map(f => f.file_name.split('.').pop())
+					.filter(Boolean)
+				const uniqueTypes = Array.from(new Set(fileTypes))
+				const typeText =
+					uniqueTypes.length > 2
+						? `${uniqueTypes.length} different file types`
+						: uniqueTypes.join(', ')
+
 				suggestions.push({
 					id: `suggestion-${index++}-${Date.now()}`,
 					suggestedDirectory: directory,
 					files: dirFiles,
-					reason: `Organize ${dirFiles.length} files into ${directory}`,
+					reason: `Move ${dirFiles.length} ${typeText} files to ${directory}`,
 					status: 'pending',
 					createdAt: new Date().toISOString(),
 				})

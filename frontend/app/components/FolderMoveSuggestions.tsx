@@ -26,6 +26,7 @@ export default function FolderMoveSuggestions({
 	const generateSuggestions = async () => {
 		setLoading(true)
 		try {
+			// Generate suggestions directly from files with directory suggestions
 			const newSuggestions = apiService.generateFolderMoveSuggestions(files)
 			setSuggestions(newSuggestions)
 		} catch (error) {

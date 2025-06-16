@@ -122,12 +122,9 @@ export default function FileTree({ watchedDir }: FileTreeProps) {
 													)}
 													{hasSuggestion && (
 														<div className="text-yellow text-[10px] mb-0.5">
-															Suggested: {file.directory}
+															Suggested folder: {file.directory}
 														</div>
 													)}
-													<div className="text-gray-500 text-[10px]">
-														Current: {file.directory || 'No folder'}
-													</div>
 												</div>
 											)
 										})}
