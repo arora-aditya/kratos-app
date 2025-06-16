@@ -44,17 +44,35 @@ export default function FolderMoveSuggestions({
 		const suggestion = suggestions.find(s => s.id === suggestionId)
 		if (!suggestion) return
 
-		if (action === 'accept') {
+		if (action === 'accept' || action === 'edit') {
 			setLoading(true)
 			try {
+				// Use custom destination if provided (from edit action), otherwise use suggested directory
+				const targetDirectory =
+					customDestination || suggestion.suggestedDirectory
+				const folderName = targetDirectory.split('/').pop() || 'New Folder'
+
 				// Create folder if it doesn't exist and get folder ID
 				const folderResponse = await apiService.createFolderIfNotExists(
-					suggestion.suggestedDirectory.split('/').pop() || 'New Folder',
-					suggestion.suggestedDirectory,
+					folderName,
+					targetDirectory,
 					1
 				)
 
 				if (folderResponse) {
+					// Create the physical directory if it doesn't exist
+					if (typeof window !== 'undefined' && window.BloopAPI) {
+						try {
+							await window.BloopAPI.createDirectory(targetDirectory)
+							// Note: Directory sync will happen automatically through the file watcher
+							// when the physical directory is created
+						} catch (error) {
+							console.warn('Failed to create physical directory:', error)
+							// Continue with the operation even if directory creation fails
+							// as the backend move operation will create it if needed
+						}
+					}
+
 					// Move files to the new folder
 					const moveRequest = {
 						files: suggestion.files.map(file => ({
