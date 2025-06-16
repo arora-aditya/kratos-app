@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import FileTree from './components/FileTree'
 import SearchBar from './components/SearchBar'
 import { syncCoordinator } from './services/sync-coordinator'
@@ -21,6 +21,19 @@ export default function Home() {
 		clearSearch,
 		initializeSearch,
 	} = useSearch()
+
+	// Helper function to handle search initialization with error handling
+	const handleSearchInitialization = useCallback(
+		async (context: string) => {
+			try {
+				const files = await apiService.getFiles(1)
+				initializeSearch(files)
+			} catch (error) {
+				console.error(`Failed to initialize search (${context}):`, error)
+			}
+		},
+		[initializeSearch]
+	)
 
 	useEffect(() => {
 		if (!window.BloopAPI) return
@@ -43,12 +56,7 @@ export default function Home() {
 			syncCoordinator.handleInitialSync(data.dirPath)
 
 			// Initialize search with file data
-			try {
-				const files = await apiService.getFiles(1)
-				initializeSearch(files)
-			} catch (error) {
-				console.error('Failed to initialize search:', error)
-			}
+			await handleSearchInitialization('directory scan complete')
 		})
 
 		// Check for default watched directory
@@ -59,15 +67,10 @@ export default function Home() {
 				setStatus('Watching directory...')
 
 				// Initialize search for existing directory
-				try {
-					const files = await apiService.getFiles(1)
-					initializeSearch(files)
-				} catch (error) {
-					console.error('Failed to initialize search:', error)
-				}
+				await handleSearchInitialization('default watched directory')
 			}
 		})
-	}, [initializeSearch])
+	}, [handleSearchInitialization])
 
 	const handleSelectDirectory = async () => {
 		setStatus('Selecting directory...')
@@ -81,15 +84,7 @@ export default function Home() {
 
 				// Initialize search after directory selection
 				setTimeout(async () => {
-					try {
-						const files = await apiService.getFiles(1)
-						initializeSearch(files)
-					} catch (error) {
-						console.error(
-							'Failed to initialize search after directory selection:',
-							error
-						)
-					}
+					await handleSearchInitialization('directory selection')
 				}, 1000)
 			} catch (e) {
 				setStatus('Failed to watch directory')
