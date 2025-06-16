@@ -9,7 +9,7 @@ import crypto from 'crypto'
 import path from 'node:path'
 import { dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { fileOperations } from './file-operations'
+import { fileOperations } from './file-operations.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)

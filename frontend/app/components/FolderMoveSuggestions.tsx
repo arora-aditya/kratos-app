@@ -60,42 +60,86 @@ export default function FolderMoveSuggestions({
 				)
 
 				if (folderResponse) {
-					// Create the physical directory if it doesn't exist
+					// Create the physical directory and move files
 					if (typeof window !== 'undefined' && window.BloopAPI) {
 						try {
-							await window.BloopAPI.createDirectory(targetDirectory)
-							// Note: Directory sync will happen automatically through the file watcher
-							// when the physical directory is created
+							// Get the current watched directory and folder data
+							const [watchedDir, folders] = await Promise.all([
+								window.BloopAPI.getDefaultWatchedDir(),
+								apiService.getFolders(1),
+							])
+
+							if (watchedDir) {
+								// Create the full path within the watched directory
+								const fullPath = `${watchedDir}/${targetDirectory}`
+								await window.BloopAPI.createDirectory(fullPath)
+
+								// Move files to the new directory
+								const moveOperations = suggestion.files
+									.map(file => {
+										// Find the current folder for this file
+										const currentFolder = folders.find(
+											folder => folder.id === file.folder_id
+										)
+										if (!currentFolder) {
+											console.warn(
+												`Could not find folder for file ${file.file_name}`
+											)
+											return null
+										}
+
+										return {
+											sourceFilePath: `${currentFolder.folder_path}/${file.file_name}`,
+											destinationFolderPath: fullPath,
+											fileName: file.file_name,
+										}
+									})
+									.filter(Boolean) as Array<{
+									sourceFilePath: string
+									destinationFolderPath: string
+									fileName: string
+								}>
+
+								if (moveOperations.length > 0) {
+									const moveResult =
+										await window.BloopAPI.moveFiles(moveOperations)
+
+									if (moveResult.failed.length > 0) {
+										console.warn(
+											'Some files failed to move:',
+											moveResult.failed
+										)
+									}
+
+									// Update the database to link files to the new folder
+									if (moveResult.successful.length > 0) {
+										try {
+											const fileIds = suggestion.files.map(file => file.id)
+											await apiService.linkFilesToFolder(
+												folderResponse.id,
+												fileIds
+											)
+										} catch (error) {
+											console.warn('Failed to update file folder links:', error)
+										}
+									}
+								}
+
+								// Note: Directory and file sync will happen automatically through the file watcher
+							}
 						} catch (error) {
-							console.warn('Failed to create physical directory:', error)
-							// Continue with the operation even if directory creation fails
-							// as the backend move operation will create it if needed
+							console.warn('Failed to create directory or move files:', error)
+							// Continue with the operation even if directory creation or file moves fail
 						}
 					}
 
-					// Move files to the new folder
-					const moveRequest = {
-						files: suggestion.files.map(file => ({
-							fileId: file.id,
-							newFolderId: folderResponse.id,
-						})),
-					}
-
-					const moveResult = await apiService.moveFiles(moveRequest)
-
-					if (moveResult.success) {
-						// Update suggestion status
-						setSuggestions(prev =>
-							prev.map(s =>
-								s.id === suggestionId
-									? { ...s, status: 'accepted' as const }
-									: s
-							)
+					// Update suggestion status - file moves will be handled by directory sync
+					setSuggestions(prev =>
+						prev.map(s =>
+							s.id === suggestionId ? { ...s, status: 'accepted' as const } : s
 						)
-						onSuggestionAccepted()
-					} else {
-						console.error('Failed to move files:', moveResult.errors)
-					}
+					)
+					onSuggestionAccepted()
 				}
 			} catch (error) {
 				console.error('Failed to accept suggestion:', error)
