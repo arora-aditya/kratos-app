@@ -4,8 +4,8 @@ declare global {
     BloopAPI?: {
       ping: () => Promise<string>;
       watchDirectory: (dirPath: string) => Promise<string>;
-      onFileChangesBatch: (callback: (data: { changes: Array<{ event: string; filePath: string }> }) => void) => void;
-      onDirectoryScanComplete: (callback: (data: { dirPath: string }) => void) => void;
+      onFileChangesBatch: (callback: (data: { changes: Array<{ event: string; filePath: string }> }) => void) => () => void;
+      onDirectoryScanComplete: (callback: (data: { dirPath: string }) => void) => () => void;
       selectDirectory: () => Promise<string>;
       getDefaultWatchedDir: () => Promise<string | null>;
       syncFile: (filePath: string, fileName: string, folderId: number, userId: number) => Promise<any>;
@@ -65,9 +65,19 @@ if (typeof window !== 'undefined') {
     },
     onFileChangesBatch: (callback) => {
       onFileChangesBatchCallback = callback;
+      return () => {
+        if (onFileChangesBatchCallback === callback) {
+          onFileChangesBatchCallback = null;
+        }
+      };
     },
     onDirectoryScanComplete: (callback) => {
       onDirectoryScanCompleteCallback = callback;
+      return () => {
+        if (onDirectoryScanCompleteCallback === callback) {
+          onDirectoryScanCompleteCallback = null;
+        }
+      };
     },
     selectDirectory: async () => '/mock/path',
     getDefaultWatchedDir: async () => null,

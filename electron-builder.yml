@@ -1,13 +1,15 @@
+appId: com.aroraaditya.kratos
+productName: Kratos
 artifactName: ${productName}-${os}-${arch}.${ext}
 win:
   target: nsis
 linux:
   target: AppImage
-  synopsis: Electron + NextJS Boilerplate
-  category: Chat
+  synopsis: Local-first AI file organizer desktop client
+  category: Utility
 mac:
   target: dmg
-  category: public.app-category.social-networking
+  category: public.app-category.productivity
 files: ['backend/build/**/*', 'frontend/build/**/*']
 extraResources: ['./assets/**']
 directories:

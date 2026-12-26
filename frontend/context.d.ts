@@ -14,10 +14,10 @@ export interface IBloopAPI {
 		callback: (data: {
 			changes: Array<{ event: string; filePath: string }>
 		}) => void
-	) => void
+	) => () => void
 	onDirectoryScanComplete: (
 		callback: (data: { dirPath: string }) => void
-	) => void
+	) => () => void
 
 	// File operations for sync
 	generateFileHash: (filePath: string) => Promise<string>
@@ -38,9 +38,6 @@ export interface IBloopAPI {
 		file_size: number
 		last_modified: string
 	}>
-
-	// Generic event handling
-	removeListener: (channel: string, callback: (data: unknown) => void) => void
 }
 
 declare global {

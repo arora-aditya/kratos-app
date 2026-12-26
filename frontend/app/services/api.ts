@@ -1,7 +1,7 @@
 // API service for communicating with the backend
 import { generateFileHash } from '../util/file-hash'
 
-const BASE_URL = 'http://localhost:8000'
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
 export interface FileData {
 	id: number
@@ -262,7 +262,9 @@ class ApiService {
 		folder_id?: number
 	}> {
 		const response = await fetch(
-			`${this.baseUrl}/files/check-hash/${fileHash}?user_id=${userId}`
+			`${this.baseUrl}/files/check-hash/${encodeURIComponent(
+				fileHash
+			)}?user_id=${encodeURIComponent(String(userId))}`
 		)
 
 		if (!response.ok) {

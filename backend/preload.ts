@@ -3,6 +3,14 @@
 // through a bundler but that feels like an overkill
 const { contextBridge, ipcRenderer } = require('electron')
 
+type FileChangesBatchPayload = {
+	changes: Array<{ event: string; filePath: string }>
+}
+
+type DirectoryScanCompletePayload = {
+	dirPath: string
+}
+
 contextBridge.exposeInMainWorld('BloopAPI', {
 	// Basic functionality
 	getDefaultWatchedDir: () => ipcRenderer.invoke('get-default-watched-dir'),
@@ -11,26 +19,27 @@ contextBridge.exposeInMainWorld('BloopAPI', {
 	watchDirectory: (dirPath: string) =>
 		ipcRenderer.invoke('directory:watch', dirPath),
 
-	// File change event listeners
-	onFileChangesBatch: (
-		callback: (data: {
-			changes: Array<{ event: string; filePath: string }>
-		}) => void
-	) => {
-		ipcRenderer.on(
-			'file-changes-batch',
-			(
-				_event: unknown,
-				data: { changes: Array<{ event: string; filePath: string }> }
-			) => callback(data)
-		)
+	// File change event listeners (return unsubscribe callbacks to avoid leaks)
+	onFileChangesBatch: (callback: (data: FileChangesBatchPayload) => void) => {
+		const listener = (_event: unknown, data: FileChangesBatchPayload) => {
+			callback(data)
+		}
+		ipcRenderer.on('file-changes-batch', listener)
+		return () => {
+			ipcRenderer.removeListener('file-changes-batch', listener)
+		}
 	},
 
-	onDirectoryScanComplete: (callback: (data: { dirPath: string }) => void) => {
-		ipcRenderer.on(
-			'directory-scan-complete',
-			(_event: unknown, data: { dirPath: string }) => callback(data)
-		)
+	onDirectoryScanComplete: (
+		callback: (data: DirectoryScanCompletePayload) => void
+	) => {
+		const listener = (_event: unknown, data: DirectoryScanCompletePayload) => {
+			callback(data)
+		}
+		ipcRenderer.on('directory-scan-complete', listener)
+		return () => {
+			ipcRenderer.removeListener('directory-scan-complete', listener)
+		}
 	},
 
 	// File operations for sync
@@ -44,9 +53,4 @@ contextBridge.exposeInMainWorld('BloopAPI', {
 		folderId: number,
 		userId: number = 1
 	) => ipcRenderer.invoke('file:sync', filePath, fileName, folderId, userId),
-
-	// Generic event handling
-	removeListener: (channel: string, callback: (data: unknown) => void) => {
-		ipcRenderer.removeListener(channel, callback)
-	},
 })

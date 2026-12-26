@@ -17,6 +17,7 @@ let appWindow: BrowserWindow | null = null
 
 // Directory watcher
 let watcher: FSWatcher | null = null
+let activeWatchedDir: string | null = null
 
 // Track debouncing for file changes
 const pendingChanges = new Set<string>()
@@ -26,7 +27,12 @@ class AppUpdater {
 	constructor() {
 		log.transports.file.level = 'info'
 		autoUpdater.logger = log
-		autoUpdater.checkForUpdatesAndNotify()
+		// Auto-updates are disabled by default until a signed release feed is configured.
+		if (app.isPackaged && process.env.KRATOS_ENABLE_AUTO_UPDATE === 'true') {
+			autoUpdater.checkForUpdatesAndNotify().catch(error => {
+				log.error('Auto-update check failed:', error)
+			})
+		}
 	}
 }
 
@@ -60,6 +66,9 @@ const spawnAppWindow = async () => {
 	}
 
 	const PRELOAD_PATH = path.join(__dirname, 'preload.js')
+	const PROD_INDEX_PATH = path.resolve(
+		path.join(__dirname, '../../frontend/build/index.html')
+	)
 
 	appWindow = new BrowserWindow({
 		width: 800,
@@ -68,13 +77,46 @@ const spawnAppWindow = async () => {
 		show: false,
 		webPreferences: {
 			preload: PRELOAD_PATH,
+			nodeIntegration: false,
+			contextIsolation: true,
+			sandbox: true,
+			webSecurity: true,
 		},
 	})
 
+	appWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+
+	const isAllowedNavigationUrl = (rawUrl: string): boolean => {
+		try {
+			const parsed = new URL(rawUrl)
+			if (parsed.protocol === 'app:') {
+				return true
+			}
+			if (electronIsDev && parsed.origin === 'http://localhost:3000') {
+				return true
+			}
+			if (
+				!electronIsDev &&
+				parsed.protocol === 'file:' &&
+				path.resolve(fileURLToPath(parsed)) === PROD_INDEX_PATH
+			) {
+				return true
+			}
+			return false
+		} catch {
+			return false
+		}
+	}
+
+	appWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+		if (!isAllowedNavigationUrl(navigationUrl)) {
+			event.preventDefault()
+			log.warn(`Blocked navigation to disallowed URL: ${navigationUrl}`)
+		}
+	})
+
 	appWindow.loadURL(
-		electronIsDev
-			? 'http://localhost:3000'
-			: `file://${path.join(__dirname, '../../frontend/build/index.html')}`
+		electronIsDev ? 'http://localhost:3000' : `file://${PROD_INDEX_PATH}`
 	)
 	appWindow.setMenu(null)
 	appWindow.show()
@@ -85,7 +127,9 @@ const spawnAppWindow = async () => {
 }
 
 app.on('ready', () => {
-	new AppUpdater()
+	if (app.isPackaged) {
+		new AppUpdater()
+	}
 	spawnAppWindow()
 })
 
@@ -153,18 +197,91 @@ setInterval(batchDispatchChanges, 500)
 
 /*
  * ======================================================================================
+ *                                Path Scoping Helpers
+ * ======================================================================================
+ */
+
+const resolveRealPath = (inputPath: string): string => {
+	const resolved = path.resolve(inputPath)
+	try {
+		return fs.realpathSync(resolved)
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code
+		if (code !== 'ENOENT') {
+			throw error
+		}
+
+		// Handle a non-existent leaf by resolving the nearest existing ancestor
+		const missingSegments: string[] = []
+		let current = resolved
+		while (true) {
+			const parent = path.dirname(current)
+			if (parent === current) {
+				return resolved
+			}
+			missingSegments.unshift(path.basename(current))
+			current = parent
+			try {
+				const realAncestor = fs.realpathSync(current)
+				return path.join(realAncestor, ...missingSegments)
+			} catch (ancestorError) {
+				if ((ancestorError as NodeJS.ErrnoException).code !== 'ENOENT') {
+					throw ancestorError
+				}
+			}
+		}
+	}
+}
+
+const assertPathWithinWatchedDir = (targetPath: string): string => {
+	if (
+		typeof targetPath !== 'string' ||
+		targetPath.trim().length === 0 ||
+		targetPath.includes('\0')
+	) {
+		throw new Error('Invalid file path')
+	}
+
+	if (!activeWatchedDir) {
+		throw new Error('No watched directory is currently active')
+	}
+
+	const realWatchedDir = resolveRealPath(activeWatchedDir)
+	const realTargetPath = resolveRealPath(targetPath)
+	const relative = path.relative(realWatchedDir, realTargetPath)
+
+	if (
+		relative === '' ||
+		relative === '..' ||
+		relative.startsWith(`..${path.sep}`) ||
+		path.isAbsolute(relative)
+	) {
+		throw new Error(
+			'Access denied: path must be strictly inside the watched directory'
+		)
+	}
+
+	return realTargetPath
+}
+
+/*
+ * ======================================================================================
  *                                Directory Watching
  * ======================================================================================
  */
 
 const watchDirectory = async (dirPath: string) => {
-	if (watcher) {
-		await watcher.close()
+	if (
+		typeof dirPath !== 'string' ||
+		dirPath.trim().length === 0 ||
+		dirPath.includes('\0')
+	) {
+		throw new Error('Invalid directory path')
 	}
 
 	// Safety check: prevent watching the application directory itself
-	const appDir = path.resolve(__dirname, '../..')
-	const resolvedPath = path.resolve(dirPath)
+	const appDir = resolveRealPath(path.join(__dirname, '../..'))
+	const resolvedPath = resolveRealPath(dirPath)
 	if (resolvedPath === appDir || appDir.startsWith(resolvedPath + path.sep)) {
 		console.warn(
 			`Warning: Cannot watch the application directory or its parent directories. Path: ${dirPath}`
@@ -178,7 +295,15 @@ const watchDirectory = async (dirPath: string) => {
 		return 'Error: Cannot watch application directory'
 	}
 
-	watcher = chokidar.watch(dirPath, {
+	if (watcher) {
+		await watcher.close()
+		watcher = null
+		activeWatchedDir = null
+	}
+
+	activeWatchedDir = resolvedPath
+
+	watcher = chokidar.watch(resolvedPath, {
 		ignored: [
 			// Ignore hidden files and directories
 			/(^|[/\\])\../,
@@ -267,7 +392,8 @@ ipcMain.handle('dialog:selectDirectory', async () => {
 // Generate file hash
 ipcMain.handle('file:generateHash', async (_event, filePath: string) => {
 	try {
-		const fileBuffer = fs.readFileSync(filePath)
+		const safePath = assertPathWithinWatchedDir(filePath)
+		const fileBuffer = fs.readFileSync(safePath)
 		return crypto
 			.createHash('md5')
 			.update(new Uint8Array(fileBuffer))
@@ -280,7 +406,8 @@ ipcMain.handle('file:generateHash', async (_event, filePath: string) => {
 // Get file stats
 ipcMain.handle('file:getStats', async (_event, filePath: string) => {
 	try {
-		const stats = fs.statSync(filePath)
+		const safePath = assertPathWithinWatchedDir(filePath)
+		const stats = fs.statSync(safePath)
 		return {
 			size: stats.size,
 			lastModified: stats.mtime.toISOString(),
@@ -301,18 +428,20 @@ ipcMain.handle(
 		userId: number = 1
 	) => {
 		try {
+			const safePath = assertPathWithinWatchedDir(filePath)
+
 			// Generate hash
-			const fileBuffer = fs.readFileSync(filePath)
+			const fileBuffer = fs.readFileSync(safePath)
 			const fileHash = crypto
 				.createHash('md5')
 				.update(new Uint8Array(fileBuffer))
 				.digest('hex')
 
 			// Get stats
-			const stats = fs.statSync(filePath)
+			const stats = fs.statSync(safePath)
 
 			return {
-				file_path: filePath,
+				file_path: safePath,
 				file_name: fileName,
 				file_hash: fileHash,
 				folder_id: folderId,

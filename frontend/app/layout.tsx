@@ -1,9 +1,9 @@
 import './globals.css'
 
 export const metadata = {
-	title: 'NextJS + Electron Boilerplate',
+	title: 'Kratos',
 	description:
-		'A neat boilerplate for building Electron apps, with NextJS at the frontend and pre-configured with a bunch of handy development tools.',
+		'Local-first AI file organizer desktop client built with Electron and Next.js.',
 }
 
 export default function RootLayout({

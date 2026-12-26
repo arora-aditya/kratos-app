@@ -13,7 +13,7 @@ export default function Home() {
 		if (!window.BloopAPI) return
 
 		// Set up file change listeners
-		window.BloopAPI.onFileChangesBatch(data => {
+		const unsubscribeFileChanges = window.BloopAPI.onFileChangesBatch(data => {
 			console.log(
 				'File changes batch received:',
 				data.changes.length,
@@ -23,12 +23,14 @@ export default function Home() {
 			syncCoordinator.handleFileChangesBatch(data.changes)
 		})
 
-		window.BloopAPI.onDirectoryScanComplete(data => {
-			console.log('Directory scan completed:', data.dirPath)
-			setStatus('Directory scan completed')
-			// Trigger initial sync with backend
-			syncCoordinator.handleInitialSync(data.dirPath)
-		})
+		const unsubscribeScanComplete = window.BloopAPI.onDirectoryScanComplete(
+			data => {
+				console.log('Directory scan completed:', data.dirPath)
+				setStatus('Directory scan completed')
+				// Trigger initial sync with backend
+				syncCoordinator.handleInitialSync(data.dirPath)
+			}
+		)
 
 		// Check for default watched directory
 		window.BloopAPI.getDefaultWatchedDir().then(async savedDirPath => {
@@ -38,6 +40,11 @@ export default function Home() {
 				setStatus('Watching directory...')
 			}
 		})
+
+		return () => {
+			unsubscribeFileChanges?.()
+			unsubscribeScanComplete?.()
+		}
 	}, [])
 
 	const handleSelectDirectory = async () => {
